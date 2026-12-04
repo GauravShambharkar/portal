@@ -43,24 +43,40 @@ export function buildPreviewRuntimeJs(sessionId: string, revision: number): stri
     }
   }
 
+  var currentMode = "full";
+  var currentPresetWidth = 0;
+
   function applyScale(mode, customWidth) {
     if (!frameEl || !stageEl) return;
+    currentMode = mode;
+    if (customWidth) currentPresetWidth = customWidth;
     var origW = Number(frameEl.getAttribute("data-width")) || 1440;
     frameEl.style.transform = "none";
+    frameEl.style.zoom = "1";
+
     if (mode === "fit") {
       var availW = Math.max(320, stageEl.clientWidth);
-      var scale = Math.min(1, availW / origW);
+      var fitScale = Math.min(1, availW / origW);
       frameEl.style.width = origW + "px";
-      frameEl.style.transform = "scale(" + scale.toFixed(4) + ")";
-      frameEl.style.transformOrigin = "top left";
+      frameEl.style.zoom = fitScale.toFixed(4);
     } else if (mode === "actual") {
       frameEl.style.width = origW + "px";
     } else if (mode === "preset" && customWidth) {
       frameEl.style.width = customWidth + "px";
     } else {
-      frameEl.style.width = "100%";
+      var fullScale = stageEl.clientWidth / origW;
+      frameEl.style.width = origW + "px";
+      frameEl.style.zoom = fullScale.toFixed(4);
     }
   }
+
+  window.addEventListener("resize", function () {
+    if (currentMode === "full" || currentMode === "fit") {
+      applyScale(currentMode, currentPresetWidth);
+    }
+  });
+
+  applyScale("full");
 
   if (toggleBtn && modalEl) {
     toggleBtn.addEventListener("click", function () {
@@ -176,7 +192,7 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
       padding: 0;
       background: #ffffff;
       color: #111827;
-      width: 100%;
+      width: ${options.frameWidth}px;
       min-height: ${options.frameHeight}px;
       overflow: hidden;
     }

@@ -110,7 +110,7 @@ function buildEffectsCss(effects: IrEffect[] | undefined, isText: boolean): stri
 }
 
 function buildLayoutCss(node: IrFrameNode): string[] {
-  const rules: string[] = [];
+  const rules: string[] = ["position: relative;"];
   if (node.layout.mode === "horizontal" || node.layout.mode === "vertical") {
     rules.push("display: flex;");
     rules.push(
@@ -142,8 +142,6 @@ function buildLayoutCss(node: IrFrameNode): string[] {
     if (node.layout.counterAxisAlign) {
       rules.push(`align-items: ${alignMap[node.layout.counterAxisAlign]};`);
     }
-  } else {
-    rules.push("position: relative;");
   }
 
   if (node.clipsContent) {
@@ -162,7 +160,7 @@ function buildSizeAndPositionCss(
   const rules: string[] = [];
 
   if (isRoot) {
-    rules.push("width: 100%;");
+    rules.push(`width: ${node.geometry.width}px;`);
     rules.push(`min-height: ${node.geometry.height}px;`);
     return rules;
   }
@@ -239,17 +237,19 @@ function buildNodeCssRules(
     ...buildSizeAndPositionCss(node, isRoot, parentAbsolute, parentLayoutMode),
   );
 
-  if (node.type !== "TEXT") {
+  const isSvgVector = node.type === "VECTOR" && Boolean(node.assetId);
+
+  if (node.type !== "TEXT" && !isSvgVector) {
     rules.push(...buildBackgroundCss(node.fills, sessionId));
   }
 
-  if (node.strokes && node.strokes.length > 0) {
+  if (node.strokes && node.strokes.length > 0 && !isSvgVector) {
     const stroke = node.strokes[0];
     const style = stroke.dashed ? "dashed" : "solid";
     rules.push(`border: ${stroke.weight}px ${style} ${toCssColor(stroke.color)};`);
   }
 
-  if (node.radii) {
+  if (node.radii && !isSvgVector) {
     const r = node.radii;
     rules.push(
       `border-radius: ${r.topLeft}px ${r.topRight}px ${r.bottomRight}px ${r.bottomLeft}px;`,
@@ -262,11 +262,29 @@ function buildNodeCssRules(
 
   if (node.type === "TEXT") {
     const t = node.typography;
-    const textFill = node.fills?.find(
-      (f) => f.visible && f.type === "solid" && f.color,
-    );
-    if (textFill?.color) {
-      rules.push(`color: ${toCssColor(textFill.color, textFill.opacity ?? 1)};`);
+    const visibleTextFills = node.fills?.filter((f) => f.visible) ?? [];
+    const gradientFill = [...visibleTextFills]
+      .reverse()
+      .find((f) => f.type === "gradient-linear" && f.gradientStops?.length);
+    const solidTextFill = [...visibleTextFills]
+      .reverse()
+      .find((f) => f.type === "solid" && f.color);
+
+    if (gradientFill?.gradientStops?.length) {
+      const stops = gradientFill.gradientStops
+        .map(
+          (s) =>
+            `${toCssColor(s.color, gradientFill.opacity ?? 1)} ${Math.round(s.position * 100)}%`,
+        )
+        .join(", ");
+      rules.push(
+        `background-image: linear-gradient(${gradientFill.gradientAngleDeg ?? 180}deg, ${stops});`,
+      );
+      rules.push("-webkit-background-clip: text;");
+      rules.push("background-clip: text;");
+      rules.push("color: transparent;");
+    } else if (solidTextFill?.color) {
+      rules.push(`color: ${toCssColor(solidTextFill.color, solidTextFill.opacity ?? 1)};`);
     }
     const fallback = /serif|garamond|georgia|playfair|times|baskerville|lora|merriweather|instrument|newsreader|editorial/i.test(
       t.fontFamily,
