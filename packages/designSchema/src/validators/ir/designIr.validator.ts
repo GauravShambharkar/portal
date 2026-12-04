@@ -22,12 +22,19 @@ export const irDiagnosticSchema = z.object({
   severity: z.enum(["info", "warning", "error"]),
 });
 
+export const irGradientStopSchema = z.object({
+  position: z.number().min(0).max(1),
+  color: irColorSchema,
+});
+
 export const irFillSchema = z.object({
-  type: z.enum(["solid", "image"]),
+  type: z.enum(["solid", "image", "gradient-linear"]),
   visible: z.boolean(),
   opacity: z.number().min(0).max(1).optional(),
   color: irColorSchema.optional(),
   assetId: z.string().min(1).optional(),
+  gradientAngleDeg: z.number().finite().optional(),
+  gradientStops: z.array(irGradientStopSchema).optional(),
 });
 
 export const irStrokeSchema = z.object({
@@ -35,6 +42,17 @@ export const irStrokeSchema = z.object({
   color: irColorSchema,
   weight: z.number().nonnegative().max(1000),
   align: z.enum(["inside", "center", "outside"]).optional(),
+  dashed: z.boolean().optional(),
+});
+
+export const irEffectSchema = z.object({
+  type: z.enum(["drop-shadow", "inner-shadow", "layer-blur", "background-blur"]),
+  visible: z.boolean(),
+  color: irColorSchema.optional(),
+  offsetX: z.number().finite().optional(),
+  offsetY: z.number().finite().optional(),
+  radius: z.number().nonnegative().max(1000),
+  spread: z.number().finite().optional(),
 });
 
 export const irRadiiSchema = z.object({
@@ -75,11 +93,19 @@ export const irTypographySchema = z.object({
   characters: z.string().max(100_000),
   fontFamily: z.string().min(1).max(256),
   fontWeight: z.number().int().min(100).max(1000),
+  fontStyle: z.enum(["normal", "italic"]).optional(),
   fontSize: z.number().positive().max(2000),
   lineHeightPx: z.number().nonnegative().max(5000).optional(),
+  lineHeightPercent: z.number().nonnegative().max(5000).optional(),
   letterSpacingPx: z.number().finite().optional(),
+  letterSpacingPercent: z.number().finite().optional(),
   textAlignHorizontal: z
     .enum(["left", "center", "right", "justified"])
+    .optional(),
+  textDecoration: z.enum(["none", "underline", "line-through"]).optional(),
+  textCase: z.enum(["original", "upper", "lower", "title"]).optional(),
+  textAutoResize: z
+    .enum(["none", "width-and-height", "height", "truncate"])
     .optional(),
 });
 
@@ -99,8 +125,14 @@ const irBaseNodeFields = {
   visible: z.boolean(),
   opacity: z.number().min(0).max(1),
   geometry: irGeometrySchema,
+  positioning: z.enum(["auto", "absolute"]).optional(),
+  layoutGrow: z.number().finite().optional(),
+  layoutAlign: z.enum(["inherit", "stretch"]).optional(),
+  sizingHorizontal: z.enum(["fixed", "hug", "fill"]).optional(),
+  sizingVertical: z.enum(["fixed", "hug", "fill"]).optional(),
   fills: z.array(irFillSchema).optional(),
   strokes: z.array(irStrokeSchema).optional(),
+  effects: z.array(irEffectSchema).optional(),
   radii: irRadiiSchema.optional(),
   unsupported: z.array(irDiagnosticSchema).optional(),
 };
@@ -141,7 +173,7 @@ export const portalIrSnapshotSchema = z
       fileKey: z.string().max(128).optional(),
     }),
     root: irNodeSchema,
-    assets: z.array(irAssetRefSchema).max(500),
+    assets: z.array(irAssetRefSchema).max(2000),
     diagnostics: z.array(irDiagnosticSchema).optional(),
   })
   .superRefine((snapshot, ctx) => {

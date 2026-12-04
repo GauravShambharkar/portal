@@ -17,12 +17,19 @@ export interface IrColor {
   a: number;
 }
 
+export interface IrGradientStop {
+  position: number;
+  color: IrColor;
+}
+
 export interface IrFill {
-  type: "solid" | "image";
+  type: "solid" | "image" | "gradient-linear";
   visible: boolean;
   opacity?: number;
   color?: IrColor;
   assetId?: string;
+  gradientAngleDeg?: number;
+  gradientStops?: IrGradientStop[];
 }
 
 export interface IrStroke {
@@ -30,6 +37,17 @@ export interface IrStroke {
   color: IrColor;
   weight: number;
   align?: "inside" | "center" | "outside";
+  dashed?: boolean;
+}
+
+export interface IrEffect {
+  type: "drop-shadow" | "inner-shadow" | "layer-blur" | "background-blur";
+  visible: boolean;
+  color?: IrColor;
+  offsetX?: number;
+  offsetY?: number;
+  radius: number;
+  spread?: number;
 }
 
 export interface IrRadii {
@@ -66,10 +84,16 @@ export interface IrTypography {
   characters: string;
   fontFamily: string;
   fontWeight: number;
+  fontStyle?: "normal" | "italic";
   fontSize: number;
   lineHeightPx?: number;
+  lineHeightPercent?: number;
   letterSpacingPx?: number;
+  letterSpacingPercent?: number;
   textAlignHorizontal?: "left" | "center" | "right" | "justified";
+  textDecoration?: "none" | "underline" | "line-through";
+  textCase?: "original" | "upper" | "lower" | "title";
+  textAutoResize?: "none" | "width-and-height" | "height" | "truncate";
 }
 
 export interface IrAssetRef {
@@ -88,8 +112,14 @@ export interface IrBaseNode {
   visible: boolean;
   opacity: number;
   geometry: IrGeometry;
+  positioning?: "auto" | "absolute";
+  layoutGrow?: number;
+  layoutAlign?: "inherit" | "stretch";
+  sizingHorizontal?: "fixed" | "hug" | "fill";
+  sizingVertical?: "fixed" | "hug" | "fill";
   fills?: IrFill[];
   strokes?: IrStroke[];
+  effects?: IrEffect[];
   radii?: IrRadii;
   unsupported?: IrDiagnostic[];
 }

@@ -8,6 +8,7 @@ export interface PreviewShellOptions {
   frameHeight: number;
   bodyHtml: string;
   css: string;
+  googleFontsUrls?: string[];
   diagnosticsCount?: number;
 }
 
@@ -52,10 +53,12 @@ export function buildPreviewRuntimeJs(sessionId: string, revision: number): stri
       frameEl.style.width = origW + "px";
       frameEl.style.transform = "scale(" + scale.toFixed(4) + ")";
       frameEl.style.transformOrigin = "top left";
+    } else if (mode === "actual") {
+      frameEl.style.width = origW + "px";
     } else if (mode === "preset" && customWidth) {
       frameEl.style.width = customWidth + "px";
     } else {
-      frameEl.style.width = origW + "px";
+      frameEl.style.width = "100%";
     }
   }
 
@@ -139,6 +142,12 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
     options.diagnosticsCount && options.diagnosticsCount > 0
       ? `<span class="portal-badge portal-badge-warn">${options.diagnosticsCount} diagnostic(s)</span>`
       : "";
+  const fontsLink =
+    options.googleFontsUrls && options.googleFontsUrls.length > 0
+      ? `<link rel="preconnect" href="https://fonts.googleapis.com" />\n  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />\n  ${options.googleFontsUrls
+          .map((u) => `<link rel="stylesheet" href="${escapeHtml(u)}" />`)
+          .join("\n  ")}`
+      : "";
 
   const html = `<!doctype html>
 <html lang="en">
@@ -146,11 +155,13 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${safeTitle} — Portal Preview</title>
+  ${fontsLink}
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     html, body {
       margin: 0;
       padding: 0;
+      width: 100%;
       background: #ffffff;
     }
     .portal-stage {
@@ -158,14 +169,14 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
       padding: 0;
       width: 100%;
       min-height: 100vh;
-      overflow: auto;
+      overflow-x: auto;
     }
     .portal-frame {
       margin: 0;
       padding: 0;
       background: #ffffff;
       color: #111827;
-      width: ${options.frameWidth}px;
+      width: 100%;
       min-height: ${options.frameHeight}px;
       overflow: hidden;
     }
@@ -296,6 +307,7 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
         ${diagnosticsBadge}
       </div>
       <div class="portal-controls">
+        <button type="button" class="portal-btn" data-portal-mode="full">Full Width (100%)</button>
         <button type="button" class="portal-btn" data-portal-mode="actual">Actual Size</button>
         <button type="button" class="portal-btn" data-portal-mode="fit">Fit</button>
         <button type="button" class="portal-btn" data-portal-preset="1440">Desktop (1440)</button>

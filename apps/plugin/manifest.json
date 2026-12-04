@@ -8,9 +8,7 @@
   "documentAccess": "dynamic-page",
   "networkAccess": {
     "allowedDomains": ["none"],
-    "devAllowedDomains": [
-      "http://localhost:4173"
-    ],
+    "devAllowedDomains": ["http://localhost:4173"],
     "reasoning": "Portal connects to the user's local Portal preview engine on localhost:4173 to render live browser previews."
   }
 }

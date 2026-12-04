@@ -5,12 +5,28 @@ export interface RawFigmaColor {
   a?: number;
 }
 
+export interface RawFigmaGradientStop {
+  position: number;
+  color: RawFigmaColor;
+}
+
 export interface RawFigmaPaint {
   type: string;
   visible?: boolean;
   opacity?: number;
   color?: RawFigmaColor;
   imageHash?: string | null;
+  gradientStops?: RawFigmaGradientStop[];
+  gradientHandlePositions?: Array<{ x: number; y: number }>;
+}
+
+export interface RawFigmaEffect {
+  type: string;
+  visible?: boolean;
+  color?: RawFigmaColor;
+  offset?: { x: number; y: number };
+  radius?: number;
+  spread?: number;
 }
 
 export interface RawFigmaNode {
@@ -23,10 +39,14 @@ export interface RawFigmaNode {
   y?: number;
   width: number;
   height: number;
+  layoutPositioning?: string;
+  layoutGrow?: number;
+  layoutAlign?: string;
   fills?: RawFigmaPaint[];
   strokes?: RawFigmaPaint[];
   strokeWeight?: number;
   strokeAlign?: string;
+  dashPattern?: number[];
   topLeftRadius?: number;
   topRightRadius?: number;
   bottomRightRadius?: number;
@@ -46,12 +66,18 @@ export interface RawFigmaNode {
   layoutSizingVertical?: string;
   characters?: string;
   fontFamily?: string;
+  fontStyle?: string;
   fontWeight?: number;
   fontSize?: number;
   lineHeightPx?: number;
+  lineHeightPercent?: number;
   letterSpacingPx?: number;
+  letterSpacingPercent?: number;
   textAlignHorizontal?: string;
-  effects?: Array<{ type: string; visible?: boolean }>;
+  textDecoration?: string;
+  textCase?: string;
+  textAutoResize?: string;
+  effects?: RawFigmaEffect[];
   vectorAssetId?: string;
   children?: RawFigmaNode[];
 }

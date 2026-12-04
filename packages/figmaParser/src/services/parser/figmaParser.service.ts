@@ -2,6 +2,7 @@ import {
   PORTAL_IR_SCHEMA_VERSION,
   type IrAssetRef,
   type IrDiagnostic,
+  type IrEffect,
   type IrFill,
   type IrLayout,
   type IrNode,
@@ -10,10 +11,24 @@ import {
   type PortalIrSnapshot,
 } from "@repo/design-schema";
 import type {
+  RawFigmaEffect,
   RawFigmaExtraction,
   RawFigmaNode,
   RawFigmaPaint,
 } from "../../types/figma/rawFigma.type.js";
+
+function computeLinearAngleDeg(
+  handles?: Array<{ x: number; y: number }>,
+): number {
+  if (!handles || handles.length < 2) return 180;
+  const start = handles[0];
+  const end = handles[1];
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  // CSS linear-gradient: 0deg is bottom-to-top, 90deg is left-to-right, 180deg is top-to-bottom
+  const rad = Math.atan2(dy, dx);
+  return Math.round(((rad * 180) / Math.PI + 90 + 360) % 360);
+}
 
 function mapFills(
   nodeId: string,
@@ -44,11 +59,27 @@ function mapFills(
         opacity: paint.opacity ?? 1,
         assetId: `img-${paint.imageHash.replace(/[^a-zA-Z0-9_-]/g, "")}`,
       });
+    } else if (paint.type === "GRADIENT_LINEAR" && paint.gradientStops) {
+      result.push({
+        type: "gradient-linear",
+        visible: true,
+        opacity: paint.opacity ?? 1,
+        gradientAngleDeg: computeLinearAngleDeg(paint.gradientHandlePositions),
+        gradientStops: paint.gradientStops.map((stop) => ({
+          position: stop.position,
+          color: {
+            r: stop.color.r,
+            g: stop.color.g,
+            b: stop.color.b,
+            a: stop.color.a ?? 1,
+          },
+        })),
+      });
     } else {
       diagnostics.push({
         nodeId,
         property: `fills.${paint.type}`,
-        reason: `Fill type "${paint.type}" is not supported in initial V1 IR`,
+        reason: `Fill type "${paint.type}" is not supported`,
         fallback: "Omitted fill",
         severity: "warning",
       });
@@ -63,10 +94,12 @@ function mapStrokes(
   strokes: RawFigmaPaint[] | undefined,
   strokeWeight: number | undefined,
   strokeAlign: string | undefined,
+  dashPattern: number[] | undefined,
   diagnostics: IrDiagnostic[],
 ): IrStroke[] | undefined {
   if (!strokes || strokes.length === 0 || !strokeWeight) return undefined;
   const result: IrStroke[] = [];
+  const isDashed = Array.isArray(dashPattern) && dashPattern.length > 0;
 
   for (const stroke of strokes) {
     if (stroke.visible === false) continue;
@@ -87,6 +120,7 @@ function mapStrokes(
         },
         weight: strokeWeight,
         align,
+        dashed: isDashed || undefined,
       });
     } else {
       diagnostics.push({
@@ -99,6 +133,54 @@ function mapStrokes(
   }
 
   return result.length > 0 ? result : undefined;
+}
+
+function mapEffects(
+  nodeId: string,
+  effects: RawFigmaEffect[] | undefined,
+  diagnostics: IrDiagnostic[],
+): IrEffect[] | undefined {
+  if (!effects || effects.length === 0) return undefined;
+  const mapped: IrEffect[] = [];
+
+  for (const effect of effects) {
+    if (effect.visible === false) continue;
+    if (effect.type === "DROP_SHADOW" || effect.type === "INNER_SHADOW") {
+      mapped.push({
+        type: effect.type === "DROP_SHADOW" ? "drop-shadow" : "inner-shadow",
+        visible: true,
+        color: effect.color
+          ? {
+              r: effect.color.r,
+              g: effect.color.g,
+              b: effect.color.b,
+              a: effect.color.a ?? 1,
+            }
+          : { r: 0, g: 0, b: 0, a: 0.25 },
+        offsetX: effect.offset?.x ?? 0,
+        offsetY: effect.offset?.y ?? 4,
+        radius: effect.radius ?? 4,
+        spread: effect.spread ?? 0,
+      });
+    } else if (effect.type === "LAYER_BLUR" || effect.type === "BACKGROUND_BLUR") {
+      mapped.push({
+        type:
+          effect.type === "LAYER_BLUR" ? "layer-blur" : "background-blur",
+        visible: true,
+        radius: effect.radius ?? 4,
+      });
+    } else {
+      diagnostics.push({
+        nodeId,
+        property: `effects.${effect.type}`,
+        reason: `Effect "${effect.type}" is not supported`,
+        fallback: "Omitted effect",
+        severity: "info",
+      });
+    }
+  }
+
+  return mapped.length > 0 ? mapped : undefined;
 }
 
 function mapRadii(node: RawFigmaNode): IrRadii | undefined {
@@ -117,6 +199,13 @@ function mapRadii(node: RawFigmaNode): IrRadii | undefined {
   if (tl > 0 || tr > 0 || br > 0 || bl > 0) {
     return { topLeft: tl, topRight: tr, bottomRight: br, bottomLeft: bl };
   }
+  return undefined;
+}
+
+function mapSizing(val?: string): "fixed" | "hug" | "fill" | undefined {
+  if (val === "FIXED") return "fixed";
+  if (val === "HUG") return "hug";
+  if (val === "FILL") return "fill";
   return undefined;
 }
 
@@ -142,12 +231,6 @@ function mapLayout(node: RawFigmaNode): IrLayout {
     STRETCH: "stretch",
   };
 
-  const sizingMap: Record<string, "fixed" | "hug" | "fill"> = {
-    FIXED: "fixed",
-    HUG: "hug",
-    FILL: "fill",
-  };
-
   return {
     mode,
     wrap: node.layoutWrap === "WRAP" ? true : undefined,
@@ -170,27 +253,27 @@ function mapLayout(node: RawFigmaNode): IrLayout {
     counterAxisAlign: node.counterAxisAlignItems
       ? counterMap[node.counterAxisAlignItems]
       : undefined,
-    sizingHorizontal: node.layoutSizingHorizontal
-      ? sizingMap[node.layoutSizingHorizontal]
-      : undefined,
-    sizingVertical: node.layoutSizingVertical
-      ? sizingMap[node.layoutSizingVertical]
-      : undefined,
+    sizingHorizontal: mapSizing(node.layoutSizingHorizontal),
+    sizingVertical: mapSizing(node.layoutSizingVertical),
   };
+}
+
+function inferWeightFromStyle(style?: string): number {
+  if (!style) return 400;
+  const lower = style.toLowerCase();
+  if (lower.includes("thin")) return 100;
+  if (lower.includes("extralight") || lower.includes("extra light")) return 200;
+  if (lower.includes("light")) return 300;
+  if (lower.includes("medium")) return 500;
+  if (lower.includes("semibold") || lower.includes("semi bold")) return 600;
+  if (lower.includes("extrabold") || lower.includes("extra bold")) return 800;
+  if (lower.includes("bold")) return 700;
+  if (lower.includes("black") || lower.includes("heavy")) return 900;
+  return 400;
 }
 
 function parseNode(raw: RawFigmaNode, rootDiagnostics: IrDiagnostic[]): IrNode {
   const nodeDiagnostics: IrDiagnostic[] = [];
-
-  if (raw.effects && raw.effects.some((e) => e.visible !== false)) {
-    nodeDiagnostics.push({
-      nodeId: raw.id,
-      property: "effects",
-      reason: "Figma effects are not yet mapped in Phase 2",
-      fallback: "Rendered without effects",
-      severity: "info",
-    });
-  }
 
   const base = {
     id: raw.id,
@@ -203,14 +286,27 @@ function parseNode(raw: RawFigmaNode, rootDiagnostics: IrDiagnostic[]): IrNode {
       width: Math.max(0, raw.width),
       height: Math.max(0, raw.height),
     },
+    positioning:
+      raw.layoutPositioning === "ABSOLUTE"
+        ? ("absolute" as const)
+        : ("auto" as const),
+    layoutGrow: typeof raw.layoutGrow === "number" ? raw.layoutGrow : undefined,
+    layoutAlign:
+      raw.layoutAlign === "STRETCH"
+        ? ("stretch" as const)
+        : ("inherit" as const),
+    sizingHorizontal: mapSizing(raw.layoutSizingHorizontal),
+    sizingVertical: mapSizing(raw.layoutSizingVertical),
     fills: mapFills(raw.id, raw.fills, nodeDiagnostics),
     strokes: mapStrokes(
       raw.id,
       raw.strokes,
       raw.strokeWeight,
       raw.strokeAlign,
+      raw.dashPattern,
       nodeDiagnostics,
     ),
+    effects: mapEffects(raw.id, raw.effects, nodeDiagnostics),
     radii: mapRadii(raw),
     unsupported: nodeDiagnostics.length > 0 ? nodeDiagnostics : undefined,
   };
@@ -224,18 +320,50 @@ function parseNode(raw: RawFigmaNode, rootDiagnostics: IrDiagnostic[]): IrNode {
       RIGHT: "right",
       JUSTIFIED: "justified",
     };
+    const decMap: Record<string, "none" | "underline" | "line-through"> = {
+      NONE: "none",
+      UNDERLINE: "underline",
+      STRIKETHROUGH: "line-through",
+    };
+    const caseMap: Record<string, "original" | "upper" | "lower" | "title"> = {
+      ORIGINAL: "original",
+      UPPER: "upper",
+      LOWER: "lower",
+      TITLE: "title",
+    };
+    const autoResizeMap: Record<
+      string,
+      "none" | "width-and-height" | "height" | "truncate"
+    > = {
+      NONE: "none",
+      WIDTH_AND_HEIGHT: "width-and-height",
+      HEIGHT: "height",
+      TRUNCATE: "truncate",
+    };
+
+    const isItalic = raw.fontStyle?.toLowerCase().includes("italic");
     return {
       ...base,
       type: "TEXT",
       typography: {
         characters: raw.characters ?? "",
         fontFamily: raw.fontFamily ?? "Inter",
-        fontWeight: raw.fontWeight ?? 400,
+        fontWeight: raw.fontWeight ?? inferWeightFromStyle(raw.fontStyle),
+        fontStyle: isItalic ? "italic" : "normal",
         fontSize: raw.fontSize ?? 16,
         lineHeightPx: raw.lineHeightPx,
+        lineHeightPercent: raw.lineHeightPercent,
         letterSpacingPx: raw.letterSpacingPx,
+        letterSpacingPercent: raw.letterSpacingPercent,
         textAlignHorizontal: raw.textAlignHorizontal
           ? alignMap[raw.textAlignHorizontal]
+          : undefined,
+        textDecoration: raw.textDecoration
+          ? decMap[raw.textDecoration]
+          : undefined,
+        textCase: raw.textCase ? caseMap[raw.textCase] : undefined,
+        textAutoResize: raw.textAutoResize
+          ? autoResizeMap[raw.textAutoResize]
           : undefined,
       },
     };

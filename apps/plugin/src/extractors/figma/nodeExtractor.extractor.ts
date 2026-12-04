@@ -1,5 +1,6 @@
 import type {
   RawFigmaAssetMeta,
+  RawFigmaEffect,
   RawFigmaNode,
   RawFigmaPaint,
 } from "@repo/figma-parser";
@@ -47,10 +48,69 @@ function mapPaints(
         imageHash: paint.imageHash,
       };
     }
+    if (paint.type === "GRADIENT_LINEAR") {
+      return {
+        type: "GRADIENT_LINEAR",
+        visible: paint.visible,
+        opacity: paint.opacity,
+        gradientStops: paint.gradientStops.map((stop: ColorStop) => ({
+          position: stop.position,
+          color: {
+            r: stop.color.r,
+            g: stop.color.g,
+            b: stop.color.b,
+            a: stop.color.a,
+          },
+        })),
+        gradientHandlePositions: paint.gradientTransform
+          ? [
+              {
+                x: paint.gradientTransform[0][2],
+                y: paint.gradientTransform[1][2],
+              },
+              {
+                x: paint.gradientTransform[0][0] + paint.gradientTransform[0][2],
+                y: paint.gradientTransform[1][0] + paint.gradientTransform[1][2],
+              },
+            ]
+          : undefined,
+      };
+    }
     return {
       type: paint.type,
       visible: paint.visible,
       opacity: paint.opacity,
+    };
+  });
+}
+
+function mapEffects(effects: readonly Effect[]): RawFigmaEffect[] {
+  return effects.map((effect) => {
+    if (effect.type === "DROP_SHADOW" || effect.type === "INNER_SHADOW") {
+      return {
+        type: effect.type,
+        visible: effect.visible,
+        color: {
+          r: effect.color.r,
+          g: effect.color.g,
+          b: effect.color.b,
+          a: effect.color.a,
+        },
+        offset: { x: effect.offset.x, y: effect.offset.y },
+        radius: effect.radius,
+        spread: effect.spread,
+      };
+    }
+    if (effect.type === "LAYER_BLUR" || effect.type === "BACKGROUND_BLUR") {
+      return {
+        type: effect.type,
+        visible: effect.visible,
+        radius: effect.radius,
+      };
+    }
+    return {
+      type: effect.type,
+      visible: effect.visible,
     };
   });
 }
@@ -109,6 +169,10 @@ export async function extractFigmaNodeTree(rootNode: SceneNode): Promise<{
       y: "y" in node ? node.y : 0,
       width: node.width,
       height: node.height,
+      layoutPositioning:
+        "layoutPositioning" in node ? node.layoutPositioning : undefined,
+      layoutGrow: "layoutGrow" in node ? node.layoutGrow : undefined,
+      layoutAlign: "layoutAlign" in node ? node.layoutAlign : undefined,
       fills,
       strokes,
       strokeWeight:
@@ -116,9 +180,13 @@ export async function extractFigmaNodeTree(rootNode: SceneNode): Promise<{
           ? node.strokeWeight
           : undefined,
       strokeAlign: "strokeAlign" in node ? node.strokeAlign : undefined,
+      dashPattern:
+        "dashPattern" in node && Array.isArray(node.dashPattern)
+          ? [...node.dashPattern]
+          : undefined,
       effects:
         "effects" in node && Array.isArray(node.effects)
-          ? node.effects.map((e) => ({ type: e.type, visible: e.visible }))
+          ? mapEffects(node.effects)
           : undefined,
     };
 
@@ -145,34 +213,103 @@ export async function extractFigmaNodeTree(rootNode: SceneNode): Promise<{
       raw.paddingLeft = node.paddingLeft;
       raw.primaryAxisAlignItems = node.primaryAxisAlignItems;
       raw.counterAxisAlignItems = node.counterAxisAlignItems;
+    }
+
+    if ("layoutSizingHorizontal" in node) {
       raw.layoutSizingHorizontal = node.layoutSizingHorizontal;
+    }
+    if ("layoutSizingVertical" in node) {
       raw.layoutSizingVertical = node.layoutSizingVertical;
     }
 
     if (node.type === "TEXT") {
       raw.characters = node.characters;
-      if (node.fontName !== figma.mixed) {
-        raw.fontFamily = node.fontName.family;
+      const hasChars = node.characters.length > 0;
+      const fontName =
+        node.fontName !== figma.mixed
+          ? node.fontName
+          : hasChars
+            ? node.getRangeFontName(0, 1)
+            : figma.mixed;
+      if (fontName !== figma.mixed) {
+        raw.fontFamily = fontName.family;
+        raw.fontStyle = fontName.style;
       }
-      if (typeof node.fontWeight === "number") {
-        raw.fontWeight = node.fontWeight;
+
+      const fontWeight =
+        typeof node.fontWeight === "number"
+          ? node.fontWeight
+          : hasChars
+            ? node.getRangeFontWeight(0, 1)
+            : figma.mixed;
+      if (typeof fontWeight === "number") {
+        raw.fontWeight = fontWeight;
       }
-      if (typeof node.fontSize === "number") {
-        raw.fontSize = node.fontSize;
+
+      const fontSize =
+        typeof node.fontSize === "number"
+          ? node.fontSize
+          : hasChars
+            ? node.getRangeFontSize(0, 1)
+            : figma.mixed;
+      if (typeof fontSize === "number") {
+        raw.fontSize = fontSize;
       }
-      if (
-        node.lineHeight !== figma.mixed &&
-        node.lineHeight.unit === "PIXELS"
-      ) {
-        raw.lineHeightPx = node.lineHeight.value;
+
+      const lineHeight =
+        node.lineHeight !== figma.mixed
+          ? node.lineHeight
+          : hasChars
+            ? node.getRangeLineHeight(0, 1)
+            : figma.mixed;
+      if (lineHeight !== figma.mixed) {
+        if (lineHeight.unit === "PIXELS") {
+          raw.lineHeightPx = lineHeight.value;
+        } else if (lineHeight.unit === "PERCENT") {
+          raw.lineHeightPercent = lineHeight.value;
+        }
       }
-      if (
-        node.letterSpacing !== figma.mixed &&
-        node.letterSpacing.unit === "PIXELS"
-      ) {
-        raw.letterSpacingPx = node.letterSpacing.value;
+
+      const letterSpacing =
+        node.letterSpacing !== figma.mixed
+          ? node.letterSpacing
+          : hasChars
+            ? node.getRangeLetterSpacing(0, 1)
+            : figma.mixed;
+      if (letterSpacing !== figma.mixed) {
+        if (letterSpacing.unit === "PIXELS") {
+          raw.letterSpacingPx = letterSpacing.value;
+        } else if (letterSpacing.unit === "PERCENT") {
+          raw.letterSpacingPercent = letterSpacing.value;
+        }
       }
+
       raw.textAlignHorizontal = node.textAlignHorizontal;
+      const textDecoration =
+        node.textDecoration !== figma.mixed
+          ? node.textDecoration
+          : hasChars
+            ? node.getRangeTextDecoration(0, 1)
+            : figma.mixed;
+      if (textDecoration !== figma.mixed) {
+        raw.textDecoration = textDecoration;
+      }
+
+      const textCase =
+        node.textCase !== figma.mixed
+          ? node.textCase
+          : hasChars
+            ? node.getRangeTextCase(0, 1)
+            : figma.mixed;
+      if (textCase !== figma.mixed) {
+        raw.textCase = textCase;
+      }
+      raw.textAutoResize = node.textAutoResize;
+
+      if (!raw.fills && hasChars) {
+        const rangeFills = node.getRangeFills(0, 1);
+        raw.fills = mapPaints(rangeFills);
+      }
     }
 
     if (VECTOR_LIKE_TYPES.has(node.type)) {

@@ -9,6 +9,7 @@ interface ActiveSession {
   rootId: string;
   rootName: string;
   revision: number;
+  uploadedAssets: Set<string>;
 }
 
 interface ExtractedAsset {
@@ -23,6 +24,7 @@ interface ExtractedAsset {
 const statusEl = document.getElementById("engine-status");
 const selectionEl = document.getElementById("selection-info");
 const startBtn = document.getElementById("start-preview") as HTMLButtonElement | null;
+const stopBtn = document.getElementById("stop-preview") as HTMLButtonElement | null;
 const retryBtn = document.getElementById("retry-connect") as HTMLButtonElement | null;
 const previewLinkBox = document.getElementById("preview-link-box");
 const previewLinkEl = document.getElementById("preview-link") as HTMLAnchorElement | null;
@@ -61,12 +63,16 @@ async function checkEngineHealth() {
     statusEl.textContent = "Disconnected — start local Portal engine";
     statusEl.dataset.state = "disconnected";
   }
-  updateStartButton();
+  updateButtons();
 }
 
-function updateStartButton() {
-  if (!startBtn) return;
-  startBtn.disabled = !(engineConnected && currentSelection?.status === "ready");
+function updateButtons() {
+  if (startBtn) {
+    startBtn.disabled = !(engineConnected && currentSelection?.status === "ready");
+  }
+  if (stopBtn) {
+    stopBtn.hidden = !activeSession;
+  }
 }
 
 async function startPreviewFlow() {
@@ -102,7 +108,9 @@ async function startPreviewFlow() {
       rootId: currentSelection.rootId,
       rootName: currentSelection.rootName ?? "Untitled Frame",
       revision: 0,
+      uploadedAssets: new Set<string>(),
     };
+    updateButtons();
 
     setSyncStatus("Extracting Figma nodes & assets...");
     parent.postMessage(
@@ -116,7 +124,26 @@ async function startPreviewFlow() {
   }
 }
 
+async function stopPreviewFlow() {
+  if (!activeSession) return;
+  const session = activeSession;
+  activeSession = null;
+  updateButtons();
+
+  parent.postMessage({ pluginMessage: { type: "preview.stop" } }, "*");
+  try {
+    await fetch(`${ENGINE_URL}/api/sessions/${session.sessionId}/stop`, {
+      method: "POST",
+      headers: { "X-Portal-Token": session.capabilityToken },
+    });
+  } catch {
+    // ignore stop network errors
+  }
+  setSyncStatus("Stopped live sync");
+}
+
 async function handleExtractedPayload(msg: {
+  isUpdate?: boolean;
   fileKey?: string;
   root: RawFigmaNode;
   assets: ExtractedAsset[];
@@ -125,9 +152,12 @@ async function handleExtractedPayload(msg: {
   const session = activeSession;
 
   try {
-    if (msg.assets.length > 0) {
-      setSyncStatus(`Uploading ${msg.assets.length} asset(s)...`);
-      for (const asset of msg.assets) {
+    const newAssets = msg.assets.filter(
+      (a) => !session.uploadedAssets.has(a.id),
+    );
+    if (newAssets.length > 0) {
+      setSyncStatus(`Uploading ${newAssets.length} asset(s)...`);
+      for (const asset of newAssets) {
         const assetRes = await fetch(
           `${ENGINE_URL}/api/sessions/${session.sessionId}/assets`,
           {
@@ -146,10 +176,11 @@ async function handleExtractedPayload(msg: {
         if (!assetRes.ok) {
           throw new Error(`Asset upload failed for ${asset.id}`);
         }
+        session.uploadedAssets.add(asset.id);
       }
     }
 
-    setSyncStatus("Rendering browser preview...");
+    setSyncStatus(msg.isUpdate ? "Syncing update..." : "Rendering browser preview...");
     const nextRevision = session.revision + 1;
     const irSnapshot = parseFigmaExtractionToIr({
       sessionId: session.sessionId,
@@ -165,8 +196,9 @@ async function handleExtractedPayload(msg: {
       })),
     });
 
+    const endpoint = msg.isUpdate ? "update" : "snapshot";
     const snapRes = await fetch(
-      `${ENGINE_URL}/api/sessions/${session.sessionId}/snapshot`,
+      `${ENGINE_URL}/api/sessions/${session.sessionId}/${endpoint}`,
       {
         method: "POST",
         headers: {
@@ -200,8 +232,8 @@ async function handleExtractedPayload(msg: {
     const diagCount = irSnapshot.diagnostics?.length ?? 0;
     setSyncStatus(
       diagCount > 0
-        ? `Live (rev ${nextRevision}) · ${diagCount} diagnostic(s)`
-        : `Live (rev ${nextRevision})`,
+        ? `Live (rev ${nextRevision}) · Auto-syncing · ${diagCount} diagnostic(s)`
+        : `Live (rev ${nextRevision}) · Auto-syncing`,
     );
 
     if (previewLinkBox && previewLinkEl) {
@@ -220,6 +252,10 @@ startBtn?.addEventListener("click", () => {
   void startPreviewFlow();
 });
 
+stopBtn?.addEventListener("click", () => {
+  void stopPreviewFlow();
+});
+
 retryBtn?.addEventListener("click", () => {
   void checkEngineHealth();
 });
@@ -235,7 +271,7 @@ window.onmessage = (event: MessageEvent) => {
     } else {
       selectionEl.textContent = msg.selection.message;
     }
-    updateStartButton();
+    updateButtons();
   } else if (msg.type === "preview.extracted") {
     void handleExtractedPayload(msg);
   } else if (msg.type === "preview.extractError") {

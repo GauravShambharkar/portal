@@ -1,6 +1,7 @@
 import type {
   IrColor,
   IrDiagnostic,
+  IrEffect,
   IrFill,
   IrFrameNode,
   IrNode,
@@ -12,6 +13,22 @@ import {
   type RenderedOutput,
 } from "../../services/preview/previewShell.service.js";
 
+const SYSTEM_FONTS = new Set([
+  "arial",
+  "helvetica",
+  "times new roman",
+  "georgia",
+  "courier new",
+  "verdana",
+  "system-ui",
+  "sans-serif",
+  "serif",
+  "monospace",
+  "sf pro",
+  "sf pro display",
+  "sf pro text",
+]);
+
 function toCssColor(color: IrColor, extraOpacity = 1): string {
   const r = Math.round(color.r * 255);
   const g = Math.round(color.g * 255);
@@ -20,35 +37,92 @@ function toCssColor(color: IrColor, extraOpacity = 1): string {
   return `rgba(${r}, ${g}, ${b}, ${a})`;
 }
 
-function buildBackgroundCss(fills: IrFill[] | undefined, sessionId: string): string {
-  if (!fills || fills.length === 0) return "";
-  const visibleFill = fills.find((f) => f.visible);
-  if (!visibleFill) return "";
-  if (visibleFill.type === "solid" && visibleFill.color) {
-    return `background-color: ${toCssColor(visibleFill.color, visibleFill.opacity ?? 1)};`;
+function buildBackgroundCss(fills: IrFill[] | undefined, sessionId: string): string[] {
+  if (!fills || fills.length === 0) return [];
+  const rules: string[] = [];
+  const visibleFills = fills.filter((f) => f.visible);
+  if (visibleFills.length === 0) return [];
+
+  const solidFill = [...visibleFills].reverse().find((f) => f.type === "solid" && f.color);
+  if (solidFill?.color) {
+    rules.push(`background-color: ${toCssColor(solidFill.color, solidFill.opacity ?? 1)};`);
   }
-  if (visibleFill.type === "image" && visibleFill.assetId) {
-    const safeAsset = encodeURIComponent(visibleFill.assetId);
+
+  const topOverlay = [...visibleFills]
+    .reverse()
+    .find((f) => f.type === "gradient-linear" || f.type === "image");
+
+  if (topOverlay?.type === "gradient-linear" && topOverlay.gradientStops?.length) {
+    const stops = topOverlay.gradientStops
+      .map(
+        (s) =>
+          `${toCssColor(s.color, topOverlay.opacity ?? 1)} ${Math.round(s.position * 100)}%`,
+      )
+      .join(", ");
+    rules.push(
+      `background-image: linear-gradient(${topOverlay.gradientAngleDeg ?? 180}deg, ${stops});`,
+    );
+  } else if (topOverlay?.type === "image" && topOverlay.assetId) {
+    const safeAsset = encodeURIComponent(topOverlay.assetId);
     const safeSession = encodeURIComponent(sessionId);
-    return `background-image: url('/assets/${safeSession}/${safeAsset}'); background-size: cover; background-position: center;`;
+    rules.push(`background-image: url('/assets/${safeSession}/${safeAsset}');`);
+    rules.push("background-size: cover;");
+    rules.push("background-position: center;");
+    rules.push("background-repeat: no-repeat;");
   }
-  return "";
+  return rules;
 }
 
-function buildLayoutCss(node: IrFrameNode): string {
-  const styles: string[] = [];
+function buildEffectsCss(effects: IrEffect[] | undefined, isText: boolean): string[] {
+  if (!effects || effects.length === 0) return [];
+  const rules: string[] = [];
+  const shadows: string[] = [];
+
+  for (const effect of effects) {
+    if (!effect.visible) continue;
+    if (effect.type === "drop-shadow" && effect.color) {
+      const c = toCssColor(effect.color);
+      if (isText) {
+        shadows.push(
+          `${effect.offsetX ?? 0}px ${effect.offsetY ?? 0}px ${effect.radius}px ${c}`,
+        );
+      } else {
+        shadows.push(
+          `${effect.offsetX ?? 0}px ${effect.offsetY ?? 0}px ${effect.radius}px ${effect.spread ?? 0}px ${c}`,
+        );
+      }
+    } else if (effect.type === "inner-shadow" && effect.color && !isText) {
+      const c = toCssColor(effect.color);
+      shadows.push(
+        `inset ${effect.offsetX ?? 0}px ${effect.offsetY ?? 0}px ${effect.radius}px ${effect.spread ?? 0}px ${c}`,
+      );
+    } else if (effect.type === "layer-blur") {
+      rules.push(`filter: blur(${(effect.radius / 2).toFixed(2)}px);`);
+    } else if (effect.type === "background-blur") {
+      rules.push(`backdrop-filter: blur(${(effect.radius / 2).toFixed(2)}px);`);
+    }
+  }
+
+  if (shadows.length > 0) {
+    rules.push(`${isText ? "text-shadow" : "box-shadow"}: ${shadows.join(", ")};`);
+  }
+  return rules;
+}
+
+function buildLayoutCss(node: IrFrameNode): string[] {
+  const rules: string[] = [];
   if (node.layout.mode === "horizontal" || node.layout.mode === "vertical") {
-    styles.push("display: flex;");
-    styles.push(
+    rules.push("display: flex;");
+    rules.push(
       `flex-direction: ${node.layout.mode === "horizontal" ? "row" : "column"};`,
     );
-    if (node.layout.wrap) styles.push("flex-wrap: wrap;");
+    if (node.layout.wrap) rules.push("flex-wrap: wrap;");
     if (typeof node.layout.gap === "number") {
-      styles.push(`gap: ${node.layout.gap}px;`);
+      rules.push(`gap: ${node.layout.gap}px;`);
     }
     if (node.layout.padding) {
       const p = node.layout.padding;
-      styles.push(`padding: ${p.top}px ${p.right}px ${p.bottom}px ${p.left}px;`);
+      rules.push(`padding: ${p.top}px ${p.right}px ${p.bottom}px ${p.left}px;`);
     }
     const justifyMap: Record<string, string> = {
       min: "flex-start",
@@ -63,118 +137,275 @@ function buildLayoutCss(node: IrFrameNode): string {
       stretch: "stretch",
     };
     if (node.layout.primaryAxisAlign) {
-      styles.push(`justify-content: ${justifyMap[node.layout.primaryAxisAlign]};`);
+      rules.push(`justify-content: ${justifyMap[node.layout.primaryAxisAlign]};`);
     }
     if (node.layout.counterAxisAlign) {
-      styles.push(`align-items: ${alignMap[node.layout.counterAxisAlign]};`);
+      rules.push(`align-items: ${alignMap[node.layout.counterAxisAlign]};`);
     }
   } else {
-    styles.push("position: relative;");
+    rules.push("position: relative;");
   }
 
   if (node.clipsContent) {
-    styles.push("overflow: hidden;");
+    rules.push("overflow: hidden;");
   }
 
-  return styles.join(" ");
+  return rules;
 }
 
-function buildCommonStyle(
+function buildSizeAndPositionCss(
+  node: IrNode,
+  isRoot: boolean,
+  parentAbsolute: boolean,
+  parentLayoutMode: "none" | "horizontal" | "vertical",
+): string[] {
+  const rules: string[] = [];
+
+  if (isRoot) {
+    rules.push("width: 100%;");
+    rules.push(`min-height: ${node.geometry.height}px;`);
+    return rules;
+  }
+
+  const isAbsolute = parentAbsolute || node.positioning === "absolute";
+  if (isAbsolute) {
+    rules.push("position: absolute;");
+    rules.push(`left: ${node.geometry.x ?? 0}px;`);
+    rules.push(`top: ${node.geometry.y ?? 0}px;`);
+    rules.push(`width: ${node.geometry.width}px;`);
+    if (node.type === "TEXT") {
+      rules.push(`min-height: ${node.geometry.height}px;`);
+    } else {
+      rules.push(`height: ${node.geometry.height}px;`);
+    }
+    return rules;
+  }
+
+  if (node.layoutGrow && node.layoutGrow > 0) {
+    rules.push(`flex: ${node.layoutGrow} 1 0%;`);
+    rules.push("min-width: 0;");
+    rules.push("min-height: 0;");
+  } else {
+    rules.push("flex-shrink: 0;");
+  }
+
+  if (node.layoutAlign === "stretch") {
+    rules.push("align-self: stretch;");
+  }
+
+  // Horizontal sizing
+  if (node.sizingHorizontal === "fill") {
+    if (parentLayoutMode === "horizontal") {
+      if (!node.layoutGrow) rules.push("flex: 1 1 0%; min-width: 0;");
+    } else {
+      rules.push("width: 100%;");
+    }
+  } else if (node.sizingHorizontal === "hug") {
+    rules.push("width: fit-content;");
+  } else {
+    rules.push(`width: ${node.geometry.width}px;`);
+  }
+
+  // Vertical sizing
+  if (node.sizingVertical === "fill") {
+    if (parentLayoutMode === "vertical") {
+      if (!node.layoutGrow) rules.push("flex: 1 1 0%; min-height: 0;");
+    } else {
+      rules.push("align-self: stretch;");
+    }
+  } else if (node.sizingVertical === "hug") {
+    rules.push("height: fit-content;");
+  } else if (node.type === "TEXT") {
+    rules.push(`min-height: ${node.geometry.height}px;`);
+  } else {
+    rules.push(`height: ${node.geometry.height}px;`);
+  }
+
+  return rules;
+}
+
+function buildNodeCssRules(
   node: IrNode,
   sessionId: string,
-  absolutePosition: boolean,
-): string {
-  const styles: string[] = [];
-  if (!node.visible) styles.push("display: none;");
-  if (node.opacity < 1) styles.push(`opacity: ${node.opacity};`);
-  if (absolutePosition) {
-    styles.push("position: absolute;");
-    styles.push(`left: ${node.geometry.x ?? 0}px;`);
-    styles.push(`top: ${node.geometry.y ?? 0}px;`);
-  }
-  styles.push(`width: ${node.geometry.width}px;`);
-  styles.push(`height: ${node.geometry.height}px;`);
+  isRoot: boolean,
+  parentAbsolute: boolean,
+  parentLayoutMode: "none" | "horizontal" | "vertical",
+): string[] {
+  const rules: string[] = [];
+  if (!node.visible) rules.push("display: none;");
+  if (node.opacity < 1) rules.push(`opacity: ${node.opacity};`);
+
+  rules.push(
+    ...buildSizeAndPositionCss(node, isRoot, parentAbsolute, parentLayoutMode),
+  );
 
   if (node.type !== "TEXT") {
-    const bg = buildBackgroundCss(node.fills, sessionId);
-    if (bg) styles.push(bg);
+    rules.push(...buildBackgroundCss(node.fills, sessionId));
   }
 
   if (node.strokes && node.strokes.length > 0) {
     const stroke = node.strokes[0];
-    styles.push(`border: ${stroke.weight}px solid ${toCssColor(stroke.color)};`);
+    const style = stroke.dashed ? "dashed" : "solid";
+    rules.push(`border: ${stroke.weight}px ${style} ${toCssColor(stroke.color)};`);
   }
 
   if (node.radii) {
     const r = node.radii;
-    styles.push(
+    rules.push(
       `border-radius: ${r.topLeft}px ${r.topRight}px ${r.bottomRight}px ${r.bottomLeft}px;`,
     );
   } else if (node.type === "ELLIPSE") {
-    styles.push("border-radius: 9999px;");
+    rules.push("border-radius: 9999px;");
   }
 
-  return styles.join(" ");
+  rules.push(...buildEffectsCss(node.effects, node.type === "TEXT"));
+
+  if (node.type === "TEXT") {
+    const t = node.typography;
+    const textFill = node.fills?.find(
+      (f) => f.visible && f.type === "solid" && f.color,
+    );
+    if (textFill?.color) {
+      rules.push(`color: ${toCssColor(textFill.color, textFill.opacity ?? 1)};`);
+    }
+    const fallback = /serif|garamond|georgia|playfair|times|baskerville|lora|merriweather|instrument|newsreader|editorial/i.test(
+      t.fontFamily,
+    )
+      ? "Georgia, serif"
+      : "system-ui, sans-serif";
+    rules.push(`font-family: '${t.fontFamily.replace(/'/g, "")}', ${fallback};`);
+    rules.push(`font-weight: ${t.fontWeight};`);
+    if (t.fontStyle === "italic") {
+      rules.push("font-style: italic;");
+    }
+    rules.push(`font-size: ${t.fontSize}px;`);
+    if (typeof t.lineHeightPx === "number" && t.lineHeightPx > 0) {
+      rules.push(`line-height: ${t.lineHeightPx}px;`);
+    } else if (typeof t.lineHeightPercent === "number" && t.lineHeightPercent > 0) {
+      rules.push(`line-height: ${t.lineHeightPercent}%;`);
+    }
+    if (typeof t.letterSpacingPx === "number") {
+      rules.push(`letter-spacing: ${t.letterSpacingPx}px;`);
+    } else if (typeof t.letterSpacingPercent === "number") {
+      rules.push(`letter-spacing: ${(t.letterSpacingPercent / 100).toFixed(4)}em;`);
+    }
+    if (t.textAlignHorizontal) {
+      rules.push(
+        `text-align: ${t.textAlignHorizontal === "justified" ? "justify" : t.textAlignHorizontal};`,
+      );
+    }
+    if (t.textDecoration && t.textDecoration !== "none") {
+      rules.push(`text-decoration: ${t.textDecoration};`);
+    }
+    if (t.textCase === "upper") rules.push("text-transform: uppercase;");
+    else if (t.textCase === "lower") rules.push("text-transform: lowercase;");
+    else if (t.textCase === "title") rules.push("text-transform: capitalize;");
+
+    rules.push("margin: 0;");
+    rules.push(
+      t.textAutoResize === "width-and-height"
+        ? "white-space: pre;"
+        : "white-space: pre-wrap;",
+    );
+  } else if (node.type === "VECTOR" && node.assetId) {
+    rules.push("display: block;");
+  } else if ("children" in node) {
+    rules.push(...buildLayoutCss(node));
+  }
+
+  return rules;
 }
 
-function renderNodeHtml(
+function toSafeClassSuffix(id: string): string {
+  return id.replace(/[^a-zA-Z0-9_-]/g, "_");
+}
+
+function buildGoogleFontsUrls(fonts: Map<string, Set<number>>): string[] {
+  const urls: string[] = [];
+  for (const [family] of fonts.entries()) {
+    if (SYSTEM_FONTS.has(family.toLowerCase())) continue;
+    const encodedFamily = encodeURIComponent(family).replace(/%20/g, "+");
+    urls.push(
+      `https://fonts.googleapis.com/css2?family=${encodedFamily}&display=swap`,
+    );
+    urls.push(
+      `https://fonts.googleapis.com/css2?family=${encodedFamily}:wght@300;400;500;600;700&display=swap`,
+    );
+  }
+  return urls;
+}
+
+function renderNodeRecursive(
   node: IrNode,
   sessionId: string,
   diagnostics: IrDiagnostic[],
-  absolutePosition = false,
+  cssRules: string[],
+  fonts: Map<string, Set<number>>,
+  isRoot: boolean,
+  parentAbsolute: boolean,
+  parentLayoutMode: "none" | "horizontal" | "vertical",
 ): string {
   if (node.unsupported && node.unsupported.length > 0) {
     diagnostics.push(...node.unsupported);
   }
 
+  if (node.type === "TEXT") {
+    const family = node.typography.fontFamily;
+    const weight = node.typography.fontWeight;
+    let weightSet = fonts.get(family);
+    if (!weightSet) {
+      weightSet = new Set<number>();
+      fonts.set(family, weightSet);
+    }
+    weightSet.add(weight);
+  }
+
+  const className = `p-n-${toSafeClassSuffix(node.id)}`;
+  const rules = buildNodeCssRules(
+    node,
+    sessionId,
+    isRoot,
+    parentAbsolute,
+    parentLayoutMode,
+  );
+  cssRules.push(`.${className} {\n  ${rules.join("\n  ")}\n}`);
+
   const safeId = escapeHtml(node.id);
   const safeName = escapeHtml(node.name);
-  const commonStyle = buildCommonStyle(node, sessionId, absolutePosition);
 
   if (node.type === "TEXT") {
-    const t = node.typography;
-    const textFill = node.fills?.find((f) => f.visible && f.type === "solid" && f.color);
-    const colorCss = textFill?.color
-      ? `color: ${toCssColor(textFill.color, textFill.opacity ?? 1)};`
-      : "";
-    const lineHeightCss = t.lineHeightPx ? `line-height: ${t.lineHeightPx}px;` : "";
-    const letterSpacingCss =
-      typeof t.letterSpacingPx === "number"
-        ? `letter-spacing: ${t.letterSpacingPx}px;`
-        : "";
-    const alignCss = t.textAlignHorizontal
-      ? `text-align: ${t.textAlignHorizontal === "justified" ? "justify" : t.textAlignHorizontal};`
-      : "";
-
-    const style = `${commonStyle} font-family: ${escapeHtml(t.fontFamily)}, sans-serif; font-weight: ${t.fontWeight}; font-size: ${t.fontSize}px; ${lineHeightCss} ${letterSpacingCss} ${alignCss} ${colorCss} margin: 0; white-space: pre-wrap;`;
-    return `<div data-node-id="${safeId}" data-node-name="${safeName}" style="${escapeHtml(style)}">${escapeHtml(t.characters)}</div>`;
+    return `<div class="${className}" data-node-id="${safeId}" data-node-name="${safeName}">${escapeHtml(node.typography.characters)}</div>`;
   }
 
   if (node.type === "VECTOR") {
     if (node.assetId) {
       const src = `/assets/${encodeURIComponent(sessionId)}/${encodeURIComponent(node.assetId)}`;
-      return `<img data-node-id="${safeId}" data-node-name="${safeName}" src="${src}" alt="${safeName}" style="${escapeHtml(commonStyle)} display: block;" />`;
+      return `<img class="${className}" data-node-id="${safeId}" data-node-name="${safeName}" src="${src}" alt="${safeName}" />`;
     }
-    return `<div data-node-id="${safeId}" data-node-name="${safeName}" style="${escapeHtml(commonStyle)}"></div>`;
-  }
-
-  if (node.type === "RECTANGLE" || node.type === "ELLIPSE") {
-    return `<div data-node-id="${safeId}" data-node-name="${safeName}" style="${escapeHtml(commonStyle)}"></div>`;
+    return `<div class="${className}" data-node-id="${safeId}" data-node-name="${safeName}"></div>`;
   }
 
   if (!("children" in node)) {
-    return "";
+    return `<div class="${className}" data-node-id="${safeId}" data-node-name="${safeName}"></div>`;
   }
 
-  const layoutCss = buildLayoutCss(node);
   const childrenUseAbsolute = node.layout.mode === "none";
   const childrenHtml = node.children
     .map((child) =>
-      renderNodeHtml(child, sessionId, diagnostics, childrenUseAbsolute),
+      renderNodeRecursive(
+        child,
+        sessionId,
+        diagnostics,
+        cssRules,
+        fonts,
+        false,
+        childrenUseAbsolute,
+        node.layout.mode,
+      ),
     )
     .join("\n");
 
-  return `<div data-node-id="${safeId}" data-node-name="${safeName}" style="${escapeHtml(`${commonStyle} ${layoutCss}`)}">\n${childrenHtml}\n</div>`;
+  return `<div class="${className}" data-node-id="${safeId}" data-node-name="${safeName}">\n${childrenHtml}\n</div>`;
 }
 
 export function renderIrSnapshot(snapshot: PortalIrSnapshot): {
@@ -182,7 +413,21 @@ export function renderIrSnapshot(snapshot: PortalIrSnapshot): {
   diagnostics: IrDiagnostic[];
 } {
   const diagnostics: IrDiagnostic[] = [...(snapshot.diagnostics ?? [])];
-  const bodyHtml = renderNodeHtml(snapshot.root, snapshot.sessionId, diagnostics);
+  const cssRules: string[] = [];
+  const fonts = new Map<string, Set<number>>();
+
+  const bodyHtml = renderNodeRecursive(
+    snapshot.root,
+    snapshot.sessionId,
+    diagnostics,
+    cssRules,
+    fonts,
+    true,
+    false,
+    "none",
+  );
+
+  const googleFontsUrls = buildGoogleFontsUrls(fonts);
 
   const output = buildPreviewDocument({
     sessionId: snapshot.sessionId,
@@ -191,7 +436,8 @@ export function renderIrSnapshot(snapshot: PortalIrSnapshot): {
     frameWidth: Math.round(snapshot.root.geometry.width),
     frameHeight: Math.round(snapshot.root.geometry.height),
     bodyHtml,
-    css: "",
+    css: cssRules.join("\n"),
+    googleFontsUrls,
     diagnosticsCount: diagnostics.length,
   });
 

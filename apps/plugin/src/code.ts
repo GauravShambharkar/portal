@@ -1,6 +1,12 @@
 import { extractFigmaNodeTree } from "./extractors/figma/nodeExtractor.extractor.js";
 
-figma.showUI(__html__, { width: 340, height: 460, themeColors: true });
+figma.showUI(__html__, { width: 340, height: 480, themeColors: true });
+
+let activeRootId: string | null = null;
+let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+let isExtracting = false;
+let pendingReextract = false;
+let documentChangeRegistered = false;
 
 function readSelectionSummary() {
   const selection = figma.currentPage.selection;
@@ -37,6 +43,89 @@ function readSelectionSummary() {
   };
 }
 
+function isNodeInsideActiveRoot(
+  node: BaseNode | RemovedNode | null,
+  rootId: string,
+): boolean {
+  let current: BaseNode | RemovedNode | null = node;
+  while (current) {
+    if (current.id === rootId) return true;
+    current = "parent" in current ? current.parent : null;
+  }
+  return false;
+}
+
+async function extractAndPost(rootId: string, isUpdate: boolean) {
+  if (isExtracting) {
+    pendingReextract = true;
+    return;
+  }
+  isExtracting = true;
+
+  try {
+    const targetNode = await figma.getNodeByIdAsync(rootId);
+    if (!targetNode || targetNode.type === "DOCUMENT" || targetNode.type === "PAGE") {
+      activeRootId = null;
+      figma.ui.postMessage({
+        type: "preview.extractError",
+        message: "Active preview root was deleted or is no longer accessible.",
+      });
+      return;
+    }
+
+    const extracted = await extractFigmaNodeTree(targetNode as SceneNode);
+    figma.ui.postMessage({
+      type: "preview.extracted",
+      isUpdate,
+      fileKey: figma.fileKey,
+      root: extracted.root,
+      assets: extracted.assets,
+    });
+  } catch (err) {
+    figma.ui.postMessage({
+      type: "preview.extractError",
+      message:
+        err instanceof Error ? err.message : "Failed to extract Figma node tree.",
+    });
+  } finally {
+    isExtracting = false;
+    if (pendingReextract && activeRootId) {
+      pendingReextract = false;
+      void extractAndPost(activeRootId, true);
+    }
+  }
+}
+
+async function ensureDocumentChangeListener() {
+  if (documentChangeRegistered) return;
+  documentChangeRegistered = true;
+
+  await figma.loadAllPagesAsync();
+  figma.on("documentchange", (event) => {
+    if (!activeRootId) return;
+    const rootId = activeRootId;
+
+    const affectsRoot = event.documentChanges.some((change) => {
+      if (change.type === "DELETE" && change.id === rootId) {
+        return true;
+      }
+      if ("node" in change && change.node) {
+        return isNodeInsideActiveRoot(change.node, rootId);
+      }
+      return true;
+    });
+
+    if (!affectsRoot) return;
+
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      if (activeRootId) {
+        void extractAndPost(activeRootId, true);
+      }
+    }, 250);
+  });
+}
+
 figma.on("selectionchange", () => {
   figma.ui.postMessage({
     type: "selection.changed",
@@ -53,32 +142,24 @@ figma.ui.onmessage = async (msg: { type: string; rootId?: string }) => {
     return;
   }
 
-  if (msg.type === "preview.extract") {
-    const targetNode = msg.rootId
-      ? await figma.getNodeByIdAsync(msg.rootId)
-      : figma.currentPage.selection[0];
+  if (msg.type === "preview.stop") {
+    activeRootId = null;
+    if (debounceTimer) clearTimeout(debounceTimer);
+    return;
+  }
 
-    if (!targetNode || targetNode.type === "DOCUMENT" || targetNode.type === "PAGE") {
+  if (msg.type === "preview.extract") {
+    const targetId = msg.rootId ?? figma.currentPage.selection[0]?.id;
+    if (!targetId) {
       figma.ui.postMessage({
         type: "preview.extractError",
-        message: "Selected preview root is no longer available.",
+        message: "No preview root selected.",
       });
       return;
     }
 
-    try {
-      const extracted = await extractFigmaNodeTree(targetNode as SceneNode);
-      figma.ui.postMessage({
-        type: "preview.extracted",
-        fileKey: figma.fileKey,
-        root: extracted.root,
-        assets: extracted.assets,
-      });
-    } catch (err) {
-      figma.ui.postMessage({
-        type: "preview.extractError",
-        message: err instanceof Error ? err.message : "Failed to extract Figma node tree.",
-      });
-    }
+    activeRootId = targetId;
+    await ensureDocumentChangeListener();
+    await extractAndPost(targetId, false);
   }
 };
