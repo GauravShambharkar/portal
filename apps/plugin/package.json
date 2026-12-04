@@ -1,0 +1,23 @@
+{
+  "name": "@repo/plugin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && esbuild src/code.ts --bundle --outfile=dist/code.js --platform=neutral --target=es2020 && esbuild src/ui.ts --bundle --outfile=dist/ui.js --platform=browser --target=es2020 && node scripts/bundleUi.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@repo/design-schema": "*",
+    "@repo/figma-parser": "*",
+    "@repo/shared": "*"
+  },
+  "devDependencies": {
+    "@figma/plugin-typings": "latest",
+    "@repo/tsconfig": "*",
+    "esbuild": "latest",
+    "typescript": "latest",
+    "vitest": "latest"
+  }
+}

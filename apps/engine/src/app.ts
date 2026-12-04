@@ -1,0 +1,75 @@
+import http from "node:http";
+import express from "express";
+import cors from "cors";
+import { endpoints } from "@repo/shared";
+import { envConfig } from "./config/env.config.js";
+import { requireSessionToken } from "./middlewares/auth/capabilityAuth.middleware.js";
+import { errorHandler } from "./middlewares/error/errorHandler.middleware.js";
+import {
+  createSession,
+  getHealth,
+  getIndex,
+  getSessionStatus,
+  serveAsset,
+  servePreview,
+  stopSession,
+  submitRevision,
+  uploadAsset,
+} from "./controllers/session/session.controller.js";
+import { wsHub } from "./services/realtime/wsHub.service.js";
+
+export function createEngineApp() {
+  const app = express();
+
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        if (
+          !origin ||
+          origin === "null" ||
+          origin.startsWith("http://127.0.0.1") ||
+          origin.startsWith("http://localhost") ||
+          origin === "https://www.figma.com"
+        ) {
+          callback(null, true);
+          return;
+        }
+        callback(new Error("Origin not allowed by Portal engine CORS"));
+      },
+      credentials: false,
+    }),
+  );
+
+  app.use(express.json({ limit: "50mb" }));
+
+  app.get("/", getIndex);
+  app.get(endpoints.system.health, getHealth);
+  app.post(endpoints.session.create, createSession);
+  app.get(endpoints.session.get, getSessionStatus);
+  app.post(endpoints.session.snapshot, requireSessionToken, submitRevision);
+  app.post(endpoints.session.update, requireSessionToken, submitRevision);
+  app.post(endpoints.session.assets, requireSessionToken, uploadAsset);
+  app.post(endpoints.session.stop, requireSessionToken, stopSession);
+  app.get(endpoints.preview.page, servePreview);
+  app.get(endpoints.preview.asset, serveAsset);
+
+  app.use(errorHandler);
+
+  const server = http.createServer(app);
+  wsHub.attach(server, endpoints.realtime.ws);
+
+  return { app, server };
+}
+
+const isEntrypoint =
+  process.argv[1] &&
+  import.meta.url.endsWith(process.argv[1].replace(/\\/g, "/"));
+
+if (isEntrypoint) {
+  const { server } = createEngineApp();
+  server.listen(envConfig.PORTAL_PORT, envConfig.PORTAL_HOST, () => {
+    console.log(
+      `Portal engine listening on http://${envConfig.PORTAL_HOST}:${envConfig.PORTAL_PORT}`,
+    );
+  });
+}

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 16px;
+      color: var(--figma-color-text, #111827);
+      background: var(--figma-color-bg, #ffffff);
+      font-size: 13px;
+    }
+    .card {
+      border: 1px solid var(--figma-color-border, #e5e7eb);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .label {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--figma-color-text-secondary, #6b7280);
+      margin-bottom: 4px;
+    }
+    button {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 0;
+      background: var(--figma-color-bg-brand, #0d99ff);
+      color: var(--figma-color-text-onbrand, #ffffff);
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.secondary {
+      width: auto;
+      padding: 4px 8px;
+      font-size: 11px;
+      background: var(--figma-color-bg-secondary, #f3f4f6);
+      color: var(--figma-color-text, #111827);
+      border: 1px solid var(--figma-color-border, #d1d5db);
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .status {
+      font-size: 12px;
+      color: var(--figma-color-text-secondary, #4b5563);
+      margin-top: 8px;
+    }
+    a { color: var(--figma-color-text-brand, #0d99ff); word-break: break-all; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="row">
+      <div class="label">Local Engine</div>
+      <button id="retry-connect" class="secondary" type="button">Retry</button>
+    </div>
+    <div id="engine-status">Checking connection...</div>
+  </div>
+  <div class="card">
+    <div class="label">Selection</div>
+    <div id="selection-info">Waiting for selection...</div>
+  </div>
+  <button id="start-preview" type="button" disabled>Preview in Browser</button>
+  <div id="sync-status" class="status">Idle</div>
+  <div id="preview-link-box" class="card" style="margin-top: 12px;" hidden>
+    <div class="label">Preview URL</div>
+    <a id="preview-link" href="#" target="_blank" rel="noreferrer"></a>
+  </div>
+  <script src="../dist/ui.js"></script>
+</body>
+</html>

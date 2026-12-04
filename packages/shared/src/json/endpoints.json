@@ -1,0 +1,20 @@
+{
+  "system": {
+    "health": "/health"
+  },
+  "session": {
+    "create": "/api/sessions",
+    "get": "/api/sessions/:id",
+    "snapshot": "/api/sessions/:id/snapshot",
+    "update": "/api/sessions/:id/update",
+    "assets": "/api/sessions/:id/assets",
+    "stop": "/api/sessions/:id/stop"
+  },
+  "preview": {
+    "page": "/preview/:id",
+    "asset": "/assets/:sessionId/:assetId"
+  },
+  "realtime": {
+    "ws": "/ws"
+  }
+}

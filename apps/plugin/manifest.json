@@ -1,0 +1,16 @@
+{
+  "name": "Portal",
+  "id": "portal-v1-local-preview",
+  "api": "1.0.0",
+  "main": "dist/code.js",
+  "ui": "dist/ui.html",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": ["none"],
+    "devAllowedDomains": [
+      "http://localhost:4173"
+    ],
+    "reasoning": "Portal connects to the user's local Portal preview engine on localhost:4173 to render live browser previews."
+  }
+}
