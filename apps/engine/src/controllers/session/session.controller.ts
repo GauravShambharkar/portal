@@ -150,7 +150,8 @@ export function getHealth(_req: Request, res: Response): void {
       host: envConfig.PORTAL_HOST,
       port: envConfig.PORTAL_PORT,
       store:
-        envConfig.UPSTASH_REDIS_REST_URL && envConfig.UPSTASH_REDIS_REST_TOKEN
+        envConfig.REDIS_URL ||
+        (envConfig.UPSTASH_REDIS_REST_URL && envConfig.UPSTASH_REDIS_REST_TOKEN)
           ? "redis"
           : "local",
     }),

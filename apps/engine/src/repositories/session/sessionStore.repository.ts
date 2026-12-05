@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { Redis } from "ioredis";
 import { ApiError, type SessionSyncStatus } from "@repo/shared";
 import type { IrDiagnostic } from "@repo/design-schema";
 import { SessionStorageService, assertSafeId } from "@repo/asset-manager";
@@ -224,7 +225,104 @@ export class UpstashSessionStore implements SessionStore {
   }
 }
 
+export class IoRedisSessionStore implements SessionStore {
+  private readonly client: Redis;
+
+  constructor(redisUrl: string) {
+    this.client = new Redis(redisUrl, {
+      maxRetriesPerRequest: 2,
+      connectTimeout: 5000,
+    });
+  }
+
+  public async saveSession(record: SessionRecord): Promise<void> {
+    assertSafeId(record.sessionId, "sessionId");
+    await this.client.set(
+      `portal:session:${record.sessionId}`,
+      JSON.stringify(record),
+      "EX",
+      SESSION_TTL_SECONDS,
+    );
+    await this.client.zadd("portal:sessions", Date.now(), record.sessionId);
+  }
+
+  public async getSession(sessionId: string): Promise<SessionRecord | null> {
+    assertSafeId(sessionId, "sessionId");
+    const raw = await this.client.get(`portal:session:${sessionId}`);
+    if (!raw) return null;
+    return JSON.parse(raw) as SessionRecord;
+  }
+
+  public async listSessions(): Promise<SessionRecord[]> {
+    const ids = await this.client.zrevrange("portal:sessions", 0, 24);
+    if (!ids || ids.length === 0) return [];
+    const results = await Promise.all(ids.map((id) => this.getSession(id)));
+    return results.filter((r): r is SessionRecord => r !== null);
+  }
+
+  public async savePreviewOutput(
+    sessionId: string,
+    files: { html: string; css: string; runtimeJs: string },
+  ): Promise<void> {
+    assertSafeId(sessionId, "sessionId");
+    await this.client.set(
+      `portal:preview:${sessionId}`,
+      files.html,
+      "EX",
+      SESSION_TTL_SECONDS,
+    );
+  }
+
+  public async getPreviewHtml(sessionId: string): Promise<string | null> {
+    assertSafeId(sessionId, "sessionId");
+    return this.client.get(`portal:preview:${sessionId}`);
+  }
+
+  public async saveAsset(
+    sessionId: string,
+    assetId: string,
+    mimeType: string,
+    data: Buffer,
+  ): Promise<string> {
+    assertSafeId(sessionId, "sessionId");
+    assertSafeId(assetId, "assetId");
+    const payload = JSON.stringify({
+      contentType: mimeType,
+      dataBase64: data.toString("base64"),
+    });
+    await this.client.set(
+      `portal:asset:${sessionId}:${assetId}`,
+      payload,
+      "EX",
+      SESSION_TTL_SECONDS,
+    );
+    return assetId;
+  }
+
+  public async getAsset(
+    sessionId: string,
+    assetId: string,
+  ): Promise<{ buffer: Buffer; contentType: string } | null> {
+    assertSafeId(sessionId, "sessionId");
+    assertSafeId(assetId, "assetId");
+    const raw = await this.client.get(`portal:asset:${sessionId}:${assetId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      contentType: string;
+      dataBase64: string;
+    };
+    return {
+      contentType: parsed.contentType,
+      buffer: Buffer.from(parsed.dataBase64, "base64"),
+    };
+  }
+}
+
 export function createSessionStore(): SessionStore {
+  if (envConfig.REDIS_URL) {
+    console.log("[Portal] Using Redis (REDIS_URL) session store");
+    return new IoRedisSessionStore(envConfig.REDIS_URL);
+  }
   if (envConfig.UPSTASH_REDIS_REST_URL && envConfig.UPSTASH_REDIS_REST_TOKEN) {
     console.log("[Portal] Using Upstash Redis session store");
     return new UpstashSessionStore(

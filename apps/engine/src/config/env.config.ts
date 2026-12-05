@@ -17,6 +17,7 @@ const defaultDataDir =
     : path.resolve(process.cwd(), "portal-data"));
 
 const publicUrl = process.env.PORTAL_PUBLIC_URL || undefined;
+const redisTcpUrl = process.env.REDIS_URL || undefined;
 const redisUrl =
   process.env.UPSTASH_REDIS_REST_URL ||
   process.env.KV_REST_API_URL ||
@@ -31,6 +32,7 @@ const envSchema = z.object({
   PORTAL_PORT: z.coerce.number().int().min(1).max(65535).default(Number(defaultPort)),
   PORTAL_DATA_DIR: z.string().default(defaultDataDir),
   PORTAL_PUBLIC_URL: z.string().url().optional(),
+  REDIS_URL: z.string().min(1).optional(),
   UPSTASH_REDIS_REST_URL: z.string().url().optional(),
   UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
 });
@@ -40,6 +42,7 @@ const parsed = envSchema.safeParse({
   PORTAL_PORT: defaultPort,
   PORTAL_DATA_DIR: defaultDataDir,
   PORTAL_PUBLIC_URL: publicUrl,
+  REDIS_URL: redisTcpUrl,
   UPSTASH_REDIS_REST_URL: redisUrl,
   UPSTASH_REDIS_REST_TOKEN: redisToken,
 });
