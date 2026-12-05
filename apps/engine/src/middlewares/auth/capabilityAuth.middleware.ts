@@ -2,11 +2,11 @@ import type { NextFunction, Request, Response } from "express";
 import { ApiError } from "@repo/shared";
 import { sessionManager } from "../../services/session/sessionManager.service.js";
 
-export function requireSessionToken(
+export async function requireSessionToken(
   req: Request,
   _res: Response,
   next: NextFunction,
-): void {
+): Promise<void> {
   const sessionId = String(req.params.id ?? "");
   const headerToken =
     req.header("x-portal-token") ??
@@ -17,11 +17,17 @@ export function requireSessionToken(
     return;
   }
 
-  const isValid = sessionManager.verifyCapabilityToken(sessionId, headerToken);
-  if (!isValid) {
-    next(new ApiError(403, "Invalid capability token for session"));
-    return;
+  try {
+    const isValid = await sessionManager.verifyCapabilityToken(
+      sessionId,
+      headerToken,
+    );
+    if (!isValid) {
+      next(new ApiError(403, "Invalid capability token for session"));
+      return;
+    }
+    next();
+  } catch (err) {
+    next(err);
   }
-
-  next();
 }

@@ -4,37 +4,23 @@ import {
   PROTOCOL_VERSION,
   fixtureRenderPayloadSchema,
   type CreateSessionRequest,
-  type SessionSyncStatus,
 } from "@repo/shared";
+import { portalIrSnapshotSchema } from "@repo/design-schema";
+import { buildPreviewDocument, renderIrSnapshot } from "@repo/renderer";
 import {
-  portalIrSnapshotSchema,
-  type IrDiagnostic,
-} from "@repo/design-schema";
-import {
-  buildPreviewDocument,
-  renderIrSnapshot,
-} from "@repo/renderer";
-import { SessionStorageService } from "@repo/asset-manager";
-import { envConfig } from "../../config/env.config.js";
+  createSessionStore,
+  type SessionRecord,
+} from "../../repositories/session/sessionStore.repository.js";
 import { wsHub } from "../realtime/wsHub.service.js";
 
-export interface SessionRecord {
-  sessionId: string;
-  rootId: string;
-  rootName: string;
-  capabilityToken: string;
-  revision: number;
-  status: SessionSyncStatus;
-  diagnostics: IrDiagnostic[];
-  createdAt: string;
-  updatedAt: string;
-}
+export type { SessionRecord };
 
 class SessionManagerService {
-  private readonly sessions = new Map<string, SessionRecord>();
-  public readonly storage = new SessionStorageService(envConfig.PORTAL_DATA_DIR);
+  private readonly store = createSessionStore();
 
-  public createSession(input: CreateSessionRequest): SessionRecord {
+  public async createSession(
+    input: CreateSessionRequest,
+  ): Promise<SessionRecord> {
     const sessionId = `session-${crypto.randomUUID().slice(0, 8)}`;
     const capabilityToken = crypto.randomBytes(24).toString("hex");
     const now = new Date().toISOString();
@@ -51,24 +37,27 @@ class SessionManagerService {
       updatedAt: now,
     };
 
-    this.sessions.set(sessionId, record);
+    await this.store.saveSession(record);
     return record;
   }
 
-  public getSession(sessionId: string): SessionRecord {
-    const session = this.sessions.get(sessionId);
+  public async getSession(sessionId: string): Promise<SessionRecord> {
+    const session = await this.store.getSession(sessionId);
     if (!session) {
       throw new ApiError(404, `Session not found: ${sessionId}`);
     }
     return session;
   }
 
-  public listSessions(): SessionRecord[] {
-    return Array.from(this.sessions.values());
+  public async listSessions(): Promise<SessionRecord[]> {
+    return this.store.listSessions();
   }
 
-  public verifyCapabilityToken(sessionId: string, token: string): boolean {
-    const session = this.sessions.get(sessionId);
+  public async verifyCapabilityToken(
+    sessionId: string,
+    token: string,
+  ): Promise<boolean> {
+    const session = await this.store.getSession(sessionId);
     if (!session) return false;
     const expected = Buffer.from(session.capabilityToken);
     const actual = Buffer.from(token);
@@ -76,12 +65,42 @@ class SessionManagerService {
     return crypto.timingSafeEqual(expected, actual);
   }
 
+  public async getPreviewHtml(sessionId: string): Promise<string> {
+    await this.getSession(sessionId);
+    const html = await this.store.getPreviewHtml(sessionId);
+    if (!html) {
+      throw new ApiError(404, "Preview output not found for session");
+    }
+    return html;
+  }
+
+  public async saveAsset(
+    sessionId: string,
+    assetId: string,
+    mimeType: string,
+    data: Buffer,
+  ): Promise<string> {
+    await this.getSession(sessionId);
+    return this.store.saveAsset(sessionId, assetId, mimeType, data);
+  }
+
+  public async getAsset(
+    sessionId: string,
+    assetId: string,
+  ): Promise<{ buffer: Buffer; contentType: string }> {
+    const asset = await this.store.getAsset(sessionId, assetId);
+    if (!asset) {
+      throw new ApiError(404, "Asset not found");
+    }
+    return asset;
+  }
+
   public async applySnapshotOrUpdate(
     sessionId: string,
     revision: number,
     payload: unknown,
   ): Promise<SessionRecord> {
-    const session = this.getSession(sessionId);
+    const session = await this.getSession(sessionId);
     if (session.status === "stopped") {
       throw new ApiError(409, "Cannot update a stopped session");
     }
@@ -106,11 +125,12 @@ class SessionManagerService {
         bodyHtml: f.html,
         css: f.css,
       });
-      await this.storage.writePreviewOutput(sessionId, output);
+      await this.store.savePreviewOutput(sessionId, output);
       session.revision = revision;
       session.status = "live";
       session.diagnostics = [];
       session.updatedAt = new Date().toISOString();
+      await this.store.saveSession(session);
 
       wsHub.broadcast(sessionId, {
         protocolVersion: PROTOCOL_VERSION,
@@ -124,11 +144,12 @@ class SessionManagerService {
     const irParsed = portalIrSnapshotSchema.safeParse(payload);
     if (irParsed.success) {
       const rendered = renderIrSnapshot(irParsed.data);
-      await this.storage.writePreviewOutput(sessionId, rendered.output);
+      await this.store.savePreviewOutput(sessionId, rendered.output);
       session.revision = revision;
       session.status = "live";
       session.diagnostics = rendered.diagnostics;
       session.updatedAt = new Date().toISOString();
+      await this.store.saveSession(session);
 
       wsHub.broadcast(sessionId, {
         protocolVersion: PROTOCOL_VERSION,
@@ -141,6 +162,8 @@ class SessionManagerService {
     }
 
     session.status = session.revision > 0 ? "stale" : "error";
+    session.updatedAt = new Date().toISOString();
+    await this.store.saveSession(session);
     console.warn(
       `[Portal] Invalid snapshot for ${sessionId}:`,
       JSON.stringify(irParsed.error.issues.slice(0, 5)),
@@ -161,10 +184,11 @@ class SessionManagerService {
     ]);
   }
 
-  public stopSession(sessionId: string): SessionRecord {
-    const session = this.getSession(sessionId);
+  public async stopSession(sessionId: string): Promise<SessionRecord> {
+    const session = await this.getSession(sessionId);
     session.status = "stopped";
     session.updatedAt = new Date().toISOString();
+    await this.store.saveSession(session);
 
     wsHub.broadcast(sessionId, {
       protocolVersion: PROTOCOL_VERSION,

@@ -19,56 +19,68 @@ const uploadAssetBodySchema = z.object({
   assetId: z
     .string()
     .min(1)
-    .max(128)
+    .max(256)
     .regex(/^[a-zA-Z0-9_-]+$/),
   mimeType: z.enum(["image/png", "image/jpeg", "image/webp", "image/svg+xml"]),
   dataBase64: z.string().min(1).max(14_000_000),
 });
 
-export function getIndex(_req: Request, res: Response): void {
-  const sessions = sessionManager
-    .listSessions()
-    .slice()
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+export async function getIndex(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const rawSessions = await sessionManager.listSessions();
+    const sessions = rawSessions
+      .slice()
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
-  const listHtml =
-    sessions.length === 0
-      ? `<div class="empty">
-          <div class="empty-title">No active preview sessions</div>
-          <p class="empty-desc">Open the <strong>Portal</strong> plugin in Figma Desktop, select any Frame or Section, and click <strong>Preview</strong>.</p>
-          <div class="steps">
-            <div class="step"><span class="step-num">1</span><span>Select a Frame in Figma</span></div>
-            <div class="step"><span class="step-num">2</span><span>Click <strong>Preview</strong> in Portal</span></div>
-            <div class="step"><span class="step-num">3</span><span>Edit live &amp; inspect here</span></div>
-          </div>
-        </div>`
-      : `<div class="session-list">${sessions
-          .map(
-            (s) =>
-              `<a class="session-card" href="/preview/${encodeURIComponent(s.sessionId)}">
-                <div class="session-info">
-                  <div class="session-name">${escapeHtml(s.rootName)}</div>
-                  <div class="session-meta">
-                    <span class="badge" data-state="${escapeHtml(s.status)}">${escapeHtml(s.status)}</span>
-                    <span>rev ${s.revision}</span>
-                    <span>&middot;</span>
-                    <span>${escapeHtml(s.sessionId)}</span>
+    const hostHeader = req.get("host");
+    const displayHost =
+      envConfig.PORTAL_PUBLIC_URL?.replace(/\/+$/, "") ??
+      (hostHeader
+        ? `${req.protocol}://${hostHeader}`
+        : `http://${envConfig.PORTAL_HOST}:${envConfig.PORTAL_PORT}`);
+
+    const listHtml =
+      sessions.length === 0
+        ? `<div class="empty">
+            <div class="empty-title">No active preview sessions</div>
+            <p class="empty-desc">Open the <strong>Portal</strong> plugin in Figma Desktop, select any Frame or Section, and click <strong>Preview</strong>.</p>
+            <div class="steps">
+              <div class="step"><span class="step-num">1</span><span>Select a Frame in Figma</span></div>
+              <div class="step"><span class="step-num">2</span><span>Click <strong>Preview</strong> in Portal</span></div>
+              <div class="step"><span class="step-num">3</span><span>Edit live &amp; inspect here</span></div>
+            </div>
+          </div>`
+        : `<div class="session-list">${sessions
+            .map(
+              (s) =>
+                `<a class="session-card" href="/preview/${encodeURIComponent(s.sessionId)}">
+                  <div class="session-info">
+                    <div class="session-name">${escapeHtml(s.rootName)}</div>
+                    <div class="session-meta">
+                      <span class="badge" data-state="${escapeHtml(s.status)}">${escapeHtml(s.status)}</span>
+                      <span>rev ${s.revision}</span>
+                      <span>&middot;</span>
+                      <span>${escapeHtml(s.sessionId)}</span>
+                    </div>
                   </div>
-                </div>
-                <span class="open-pill">Open &rarr;</span>
-              </a>`,
-          )
-          .join("")}</div>`;
+                  <span class="open-pill">Open &rarr;</span>
+                </a>`,
+            )
+            .join("")}</div>`;
 
-  res
-    .status(200)
-    .setHeader("Content-Type", "text/html; charset=utf-8")
-    .send(`<!doctype html>
+    res
+      .status(200)
+      .setHeader("Content-Type", "text/html; charset=utf-8")
+      .send(`<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Portal — Local Preview Engine</title>
+  <title>Portal — Preview Engine</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     body {
@@ -79,179 +91,32 @@ export function getIndex(_req: Request, res: Response): void {
       min-height: 100vh;
       padding: 48px 20px;
     }
-    .container {
-      max-width: 640px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-    }
-    .header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .brand {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    h1 {
-      margin: 0;
-      font-size: 20px;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-    }
-    .sub {
-      margin: 0;
-      font-size: 13px;
-      color: #6b7280;
-      font-variant-numeric: tabular-nums;
-    }
-    .engine-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      background: #ffffff;
-      border: 1px solid rgba(17, 24, 39, 0.08);
-      border-radius: 9999px;
-      padding: 6px 12px;
-      font-size: 12px;
-      font-weight: 500;
-      color: #059669;
-      box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
-    }
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 9999px;
-      background: #10b981;
-    }
-    .section-title {
-      font-size: 11px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #6b7280;
-      margin: 0 0 8px 2px;
-    }
-    .session-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .session-card {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 12px 14px;
-      background: #ffffff;
-      border: 1px solid rgba(17, 24, 39, 0.08);
-      border-radius: 14px;
-      text-decoration: none;
-      color: inherit;
-      box-shadow: 0 1px 3px rgba(17, 24, 39, 0.03);
-      transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease, border-color 150ms ease;
-    }
-    .session-card:hover {
-      transform: translateY(-1px);
-      border-color: rgba(17, 24, 39, 0.16);
-      box-shadow: 0 6px 18px rgba(17, 24, 39, 0.06);
-    }
-    .session-info {
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .session-name {
-      font-size: 14px;
-      font-weight: 600;
-      color: #111827;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .session-meta {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      color: #6b7280;
-    }
-    .badge {
-      padding: 2px 8px;
-      border-radius: 9999px;
-      font-size: 11px;
-      font-weight: 500;
-      background: #f3f4f6;
-      color: #4b5563;
-    }
+    .container { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+    .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .brand { display: flex; flex-direction: column; gap: 2px; }
+    h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+    .sub { margin: 0; font-size: 13px; color: #6b7280; font-variant-numeric: tabular-nums; }
+    .engine-pill { display: inline-flex; align-items: center; gap: 7px; background: #ffffff; border: 1px solid rgba(17, 24, 39, 0.08); border-radius: 9999px; padding: 6px 12px; font-size: 12px; font-weight: 500; color: #059669; box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04); }
+    .dot { width: 7px; height: 7px; border-radius: 9999px; background: #10b981; }
+    .section-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #6b7280; margin: 0 0 8px 2px; }
+    .session-list { display: flex; flex-direction: column; gap: 8px; }
+    .session-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; background: #ffffff; border: 1px solid rgba(17, 24, 39, 0.08); border-radius: 14px; text-decoration: none; color: inherit; box-shadow: 0 1px 3px rgba(17, 24, 39, 0.03); transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease, border-color 150ms ease; }
+    .session-card:hover { transform: translateY(-1px); border-color: rgba(17, 24, 39, 0.16); box-shadow: 0 6px 18px rgba(17, 24, 39, 0.06); }
+    .session-info { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .session-name { font-size: 14px; font-weight: 600; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .session-meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #6b7280; }
+    .badge { padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 500; background: #f3f4f6; color: #4b5563; }
     .badge[data-state="live"] { background: #ecfdf5; color: #059669; }
-    .badge[data-state="stopped"],
-    .badge[data-state="stale"] { background: #fffbeb; color: #d97706; }
+    .badge[data-state="stopped"], .badge[data-state="stale"] { background: #fffbeb; color: #d97706; }
     .badge[data-state="error"] { background: #fef2f2; color: #dc2626; }
-    .open-pill {
-      flex-shrink: 0;
-      padding: 6px 12px;
-      border-radius: 9999px;
-      background: #111827;
-      color: #ffffff;
-      font-size: 12px;
-      font-weight: 500;
-    }
-    .empty {
-      background: #ffffff;
-      border: 1px solid rgba(17, 24, 39, 0.08);
-      border-radius: 16px;
-      padding: 24px;
-      box-shadow: 0 2px 8px rgba(17, 24, 39, 0.03);
-    }
-    .empty-title {
-      font-size: 15px;
-      font-weight: 600;
-      margin-bottom: 6px;
-    }
-    .empty-desc {
-      margin: 0 0 16px;
-      font-size: 13px;
-      color: #6b7280;
-      line-height: 1.5;
-    }
-    .steps {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-    }
-    .step {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 10px;
-      border-radius: 10px;
-      background: #f9fafb;
-      font-size: 12px;
-      color: #374151;
-    }
-    .step-num {
-      width: 20px;
-      height: 20px;
-      border-radius: 9999px;
-      background: #111827;
-      color: #ffffff;
-      font-size: 11px;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-    @media (max-width: 560px) {
-      .steps { grid-template-columns: 1fr; }
-    }
+    .open-pill { flex-shrink: 0; padding: 6px 12px; border-radius: 9999px; background: #111827; color: #ffffff; font-size: 12px; font-weight: 500; }
+    .empty { background: #ffffff; border: 1px solid rgba(17, 24, 39, 0.08); border-radius: 16px; padding: 24px; box-shadow: 0 2px 8px rgba(17, 24, 39, 0.03); }
+    .empty-title { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+    .empty-desc { margin: 0 0 16px; font-size: 13px; color: #6b7280; line-height: 1.5; }
+    .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .step { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: #f9fafb; font-size: 12px; color: #374151; }
+    .step-num { width: 20px; height: 20px; border-radius: 9999px; background: #111827; color: #ffffff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    @media (max-width: 560px) { .steps { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -259,7 +124,7 @@ export function getIndex(_req: Request, res: Response): void {
     <header class="header">
       <div class="brand">
         <h1>Portal</h1>
-        <p class="sub">http://${escapeHtml(envConfig.PORTAL_HOST)}:${envConfig.PORTAL_PORT}</p>
+        <p class="sub">${escapeHtml(displayHost)}</p>
       </div>
       <div class="engine-pill">
         <span class="dot"></span>
@@ -273,61 +138,76 @@ export function getIndex(_req: Request, res: Response): void {
   </main>
 </body>
 </html>`);
+  } catch (err) {
+    next(err);
+  }
 }
 
 export function getHealth(_req: Request, res: Response): void {
-  res
-    .status(200)
-    .json(
-      new ApiResponse(200, {
-        status: "ok",
-        host: envConfig.PORTAL_HOST,
-        port: envConfig.PORTAL_PORT,
-      }),
-    );
-}
-
-export function createSession(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): void {
-  const parsed = createSessionSchema.safeParse(req.body);
-  if (!parsed.success) {
-    next(new ApiError(400, "Invalid create session payload", [parsed.error.flatten()]));
-    return;
-  }
-
-  const session = sessionManager.createSession(parsed.data);
-  const hostHeader = req.get("host");
-  const baseUrl =
-    envConfig.PORTAL_PUBLIC_URL?.replace(/\/+$/, "") ??
-    (hostHeader
-      ? `${req.protocol}://${hostHeader}`
-      : `http://${envConfig.PORTAL_HOST}:${envConfig.PORTAL_PORT}`);
-  const wsBaseUrl = baseUrl.replace(/^http:/i, "ws:").replace(/^https:/i, "wss:");
-
-  res.status(201).json(
-    new ApiResponse(
-      201,
-      {
-        sessionId: session.sessionId,
-        previewUrl: `${baseUrl}/preview/${session.sessionId}`,
-        wsUrl: `${wsBaseUrl}/ws?sessionId=${session.sessionId}`,
-        capabilityToken: session.capabilityToken,
-        revision: session.revision,
-        status: session.status,
-      },
-      "Session created",
-    ),
+  res.status(200).json(
+    new ApiResponse(200, {
+      status: "ok",
+      host: envConfig.PORTAL_HOST,
+      port: envConfig.PORTAL_PORT,
+      store:
+        envConfig.UPSTASH_REDIS_REST_URL && envConfig.UPSTASH_REDIS_REST_TOKEN
+          ? "redis"
+          : "local",
+    }),
   );
 }
 
-export function getSessionStatus(
+export async function createSession(
   req: Request,
   res: Response,
   next: NextFunction,
-): void {
+): Promise<void> {
+  const parsed = createSessionSchema.safeParse(req.body);
+  if (!parsed.success) {
+    next(
+      new ApiError(400, "Invalid create session payload", [
+        parsed.error.flatten(),
+      ]),
+    );
+    return;
+  }
+
+  try {
+    const session = await sessionManager.createSession(parsed.data);
+    const hostHeader = req.get("host");
+    const baseUrl =
+      envConfig.PORTAL_PUBLIC_URL?.replace(/\/+$/, "") ??
+      (hostHeader
+        ? `${req.protocol}://${hostHeader}`
+        : `http://${envConfig.PORTAL_HOST}:${envConfig.PORTAL_PORT}`);
+    const wsBaseUrl = baseUrl
+      .replace(/^http:/i, "ws:")
+      .replace(/^https:/i, "wss:");
+
+    res.status(201).json(
+      new ApiResponse(
+        201,
+        {
+          sessionId: session.sessionId,
+          previewUrl: `${baseUrl}/preview/${session.sessionId}`,
+          wsUrl: `${wsBaseUrl}/ws?sessionId=${session.sessionId}`,
+          capabilityToken: session.capabilityToken,
+          revision: session.revision,
+          status: session.status,
+        },
+        "Session created",
+      ),
+    );
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getSessionStatus(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
   const idParsed = sessionIdSchema.safeParse(req.params.id);
   if (!idParsed.success) {
     next(new ApiError(400, "Invalid session ID"));
@@ -335,7 +215,7 @@ export function getSessionStatus(
   }
 
   try {
-    const session = sessionManager.getSession(idParsed.data);
+    const session = await sessionManager.getSession(idParsed.data);
     res.status(200).json(
       new ApiResponse(200, {
         sessionId: session.sessionId,
@@ -366,7 +246,11 @@ export async function submitRevision(
 
   const bodyParsed = submitRevisionBodySchema.safeParse(req.body);
   if (!bodyParsed.success) {
-    next(new ApiError(400, "Invalid revision payload", [bodyParsed.error.flatten()]));
+    next(
+      new ApiError(400, "Invalid revision payload", [
+        bodyParsed.error.flatten(),
+      ]),
+    );
     return;
   }
 
@@ -393,11 +277,11 @@ export async function submitRevision(
   }
 }
 
-export function stopSession(
+export async function stopSession(
   req: Request,
   res: Response,
   next: NextFunction,
-): void {
+): Promise<void> {
   const idParsed = sessionIdSchema.safeParse(req.params.id);
   if (!idParsed.success) {
     next(new ApiError(400, "Invalid session ID"));
@@ -405,7 +289,7 @@ export function stopSession(
   }
 
   try {
-    const stopped = sessionManager.stopSession(idParsed.data);
+    const stopped = await sessionManager.stopSession(idParsed.data);
     res.status(200).json(
       new ApiResponse(
         200,
@@ -434,8 +318,7 @@ export async function servePreview(
   }
 
   try {
-    sessionManager.getSession(idParsed.data);
-    const html = await sessionManager.storage.readPreviewHtml(idParsed.data);
+    const html = await sessionManager.getPreviewHtml(idParsed.data);
     res
       .status(200)
       .setHeader("Content-Type", "text/html; charset=utf-8")
@@ -490,14 +373,15 @@ export async function uploadAsset(
 
   const bodyParsed = uploadAssetBodySchema.safeParse(req.body);
   if (!bodyParsed.success) {
-    next(new ApiError(400, "Invalid asset payload", [bodyParsed.error.flatten()]));
+    next(
+      new ApiError(400, "Invalid asset payload", [bodyParsed.error.flatten()]),
+    );
     return;
   }
 
   try {
-    sessionManager.getSession(idParsed.data);
     const buffer = Buffer.from(bodyParsed.data.dataBase64, "base64");
-    const fileName = await sessionManager.storage.saveAsset(
+    const fileName = await sessionManager.saveAsset(
       idParsed.data,
       bodyParsed.data.assetId,
       bodyParsed.data.mimeType,
@@ -527,8 +411,8 @@ export async function serveAsset(
   try {
     const sessionId = String(req.params.sessionId ?? "");
     const assetId = String(req.params.assetId ?? "");
-    const asset = await sessionManager.storage.resolveAssetFile(sessionId, assetId);
-    res.status(200).type(asset.contentType).sendFile(asset.filePath);
+    const asset = await sessionManager.getAsset(sessionId, assetId);
+    res.status(200).type(asset.contentType).send(asset.buffer);
   } catch (err) {
     next(err);
   }
