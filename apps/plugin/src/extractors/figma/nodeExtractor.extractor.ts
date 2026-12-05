@@ -147,17 +147,72 @@ const VECTOR_LIKE_TYPES = new Set([
   "LINE",
 ]);
 
+const GRAPHIC_LEAF_TYPES = new Set([
+  "VECTOR",
+  "STAR",
+  "POLYGON",
+  "BOOLEAN_OPERATION",
+  "LINE",
+  "ELLIPSE",
+  "RECTANGLE",
+]);
+
+function isPureGraphicGroup(node: SceneNode): boolean {
+  if (node.type !== "GROUP") return false;
+  if (!("children" in node) || node.children.length === 0) return false;
+
+  const checkSubtree = (children: readonly SceneNode[]): boolean => {
+    for (const child of children) {
+      if ("isMask" in child && child.isMask) return true;
+      if (child.type === "TEXT") return false;
+      if (
+        child.type === "FRAME" ||
+        child.type === "COMPONENT" ||
+        child.type === "INSTANCE" ||
+        child.type === "SECTION"
+      ) {
+        return false;
+      }
+      if (child.type === "GROUP") {
+        if ("children" in child && !checkSubtree(child.children)) return false;
+      } else if (!GRAPHIC_LEAF_TYPES.has(child.type)) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  return checkSubtree(node.children);
+}
+
 export async function extractFigmaNodeTree(rootNode: SceneNode): Promise<{
   root: RawFigmaNode;
   assets: ExtractedAssetPayload[];
 }> {
   const assetsMap = new Map<string, ExtractedAssetPayload>();
 
-  async function walk(node: SceneNode): Promise<RawFigmaNode> {
+  async function walk(
+    node: SceneNode,
+    parentBox: Rect | null = null,
+  ): Promise<RawFigmaNode> {
     const fills = "fills" in node ? mapPaints(node.fills) : undefined;
     await collectImageAssets(fills, assetsMap);
 
     const strokes = "strokes" in node ? mapPaints(node.strokes) : undefined;
+
+    const absBox = "absoluteBoundingBox" in node ? node.absoluteBoundingBox : null;
+    const nodeX =
+      absBox && parentBox
+        ? absBox.x - parentBox.x
+        : "x" in node
+          ? node.x
+          : 0;
+    const nodeY =
+      absBox && parentBox
+        ? absBox.y - parentBox.y
+        : "y" in node
+          ? node.y
+          : 0;
 
     const raw: RawFigmaNode = {
       id: node.id,
@@ -165,10 +220,11 @@ export async function extractFigmaNodeTree(rootNode: SceneNode): Promise<{
       name: node.name,
       visible: node.visible,
       opacity: "opacity" in node ? node.opacity : 1,
-      x: "x" in node ? node.x : 0,
-      y: "y" in node ? node.y : 0,
+      x: nodeX,
+      y: nodeY,
       width: node.width,
       height: node.height,
+      rotation: "rotation" in node ? node.rotation : undefined,
       layoutPositioning:
         "layoutPositioning" in node ? node.layoutPositioning : undefined,
       layoutGrow: "layoutGrow" in node ? node.layoutGrow : undefined,
@@ -312,7 +368,11 @@ export async function extractFigmaNodeTree(rootNode: SceneNode): Promise<{
       }
     }
 
-    if (VECTOR_LIKE_TYPES.has(node.type)) {
+    const shouldExportAsSvg =
+      VECTOR_LIKE_TYPES.has(node.type) || isPureGraphicGroup(node);
+    let exportedSvg = false;
+
+    if (shouldExportAsSvg) {
       const assetId = `vec-${node.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
       try {
         const svgBytes = await node.exportAsync({ format: "SVG" });
@@ -324,16 +384,18 @@ export async function extractFigmaNodeTree(rootNode: SceneNode): Promise<{
           height: Math.round(node.height),
           dataBase64: uint8ToBase64(svgBytes),
         });
+        raw.type = "VECTOR";
         raw.vectorAssetId = assetId;
+        exportedSvg = true;
       } catch {
-        // fallback without SVG asset if export fails
+        // fallback to child traversal if SVG export fails
       }
     }
 
-    if ("children" in node && !VECTOR_LIKE_TYPES.has(node.type) && node.visible) {
+    if ("children" in node && !exportedSvg && node.visible) {
       const children: RawFigmaNode[] = [];
       for (const child of node.children) {
-        children.push(await walk(child));
+        children.push(await walk(child, absBox));
       }
       raw.children = children;
     }

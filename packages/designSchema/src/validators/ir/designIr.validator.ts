@@ -125,6 +125,7 @@ const irBaseNodeFields = {
   visible: z.boolean(),
   opacity: z.number().min(0).max(1),
   geometry: irGeometrySchema,
+  rotation: z.number().finite().optional(),
   positioning: z.enum(["auto", "absolute"]).optional(),
   layoutGrow: z.number().finite().optional(),
   layoutAlign: z.enum(["inherit", "stretch"]).optional(),

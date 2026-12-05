@@ -112,6 +112,7 @@ export interface IrBaseNode {
   visible: boolean;
   opacity: number;
   geometry: IrGeometry;
+  rotation?: number;
   positioning?: "auto" | "absolute";
   layoutGrow?: number;
   layoutAlign?: "inherit" | "stretch";

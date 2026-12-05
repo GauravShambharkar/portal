@@ -39,6 +39,7 @@ export interface RawFigmaNode {
   y?: number;
   width: number;
   height: number;
+  rotation?: number;
   layoutPositioning?: string;
   layoutGrow?: number;
   layoutAlign?: string;

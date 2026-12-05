@@ -117,7 +117,10 @@ function buildLayoutCss(node: IrFrameNode): string[] {
       `flex-direction: ${node.layout.mode === "horizontal" ? "row" : "column"};`,
     );
     if (node.layout.wrap) rules.push("flex-wrap: wrap;");
-    if (typeof node.layout.gap === "number") {
+    if (
+      typeof node.layout.gap === "number" &&
+      node.layout.primaryAxisAlign !== "space-between"
+    ) {
       rules.push(`gap: ${node.layout.gap}px;`);
     }
     if (node.layout.padding) {
@@ -138,9 +141,13 @@ function buildLayoutCss(node: IrFrameNode): string[] {
     };
     if (node.layout.primaryAxisAlign) {
       rules.push(`justify-content: ${justifyMap[node.layout.primaryAxisAlign]};`);
+    } else {
+      rules.push("justify-content: flex-start;");
     }
     if (node.layout.counterAxisAlign) {
       rules.push(`align-items: ${alignMap[node.layout.counterAxisAlign]};`);
+    } else {
+      rules.push("align-items: flex-start;");
     }
   }
 
@@ -156,12 +163,17 @@ function buildSizeAndPositionCss(
   isRoot: boolean,
   parentAbsolute: boolean,
   parentLayoutMode: "none" | "horizontal" | "vertical",
+  childIndex: number,
 ): string[] {
   const rules: string[] = [];
 
   if (isRoot) {
     rules.push(`width: ${node.geometry.width}px;`);
-    rules.push(`min-height: ${node.geometry.height}px;`);
+    if (node.sizingVertical === "hug") {
+      rules.push(`min-height: ${node.geometry.height}px;`);
+    } else {
+      rules.push(`height: ${node.geometry.height}px;`);
+    }
     return rules;
   }
 
@@ -170,7 +182,16 @@ function buildSizeAndPositionCss(
     rules.push("position: absolute;");
     rules.push(`left: ${node.geometry.x ?? 0}px;`);
     rules.push(`top: ${node.geometry.y ?? 0}px;`);
-    rules.push(`width: ${node.geometry.width}px;`);
+    rules.push(`z-index: ${childIndex};`);
+    if (
+      node.type === "TEXT" &&
+      node.typography.textAutoResize === "width-and-height"
+    ) {
+      rules.push("width: fit-content;");
+      rules.push(`min-width: ${node.geometry.width}px;`);
+    } else {
+      rules.push(`width: ${node.geometry.width}px;`);
+    }
     if (node.type === "TEXT") {
       rules.push(`min-height: ${node.geometry.height}px;`);
     } else {
@@ -180,9 +201,13 @@ function buildSizeAndPositionCss(
   }
 
   if (node.layoutGrow && node.layoutGrow > 0) {
-    rules.push(`flex: ${node.layoutGrow} 1 0%;`);
-    rules.push("min-width: 0;");
-    rules.push("min-height: 0;");
+    if (parentLayoutMode === "vertical") {
+      rules.push(`flex: ${node.layoutGrow} 1 auto;`);
+      rules.push("min-height: 0;");
+    } else {
+      rules.push(`flex: ${node.layoutGrow} 1 0%;`);
+      rules.push("min-width: 0;");
+    }
   } else {
     rules.push("flex-shrink: 0;");
   }
@@ -207,7 +232,7 @@ function buildSizeAndPositionCss(
   // Vertical sizing
   if (node.sizingVertical === "fill") {
     if (parentLayoutMode === "vertical") {
-      if (!node.layoutGrow) rules.push("flex: 1 1 0%; min-height: 0;");
+      if (!node.layoutGrow) rules.push("flex: 1 1 auto; min-height: 0;");
     } else {
       rules.push("align-self: stretch;");
     }
@@ -228,13 +253,23 @@ function buildNodeCssRules(
   isRoot: boolean,
   parentAbsolute: boolean,
   parentLayoutMode: "none" | "horizontal" | "vertical",
+  childIndex: number,
 ): string[] {
   const rules: string[] = [];
   if (!node.visible) rules.push("display: none;");
   if (node.opacity < 1) rules.push(`opacity: ${node.opacity};`);
+  if (typeof node.rotation === "number" && Math.abs(node.rotation) > 0.01) {
+    rules.push(`transform: rotate(${(-node.rotation).toFixed(2)}deg);`);
+  }
 
   rules.push(
-    ...buildSizeAndPositionCss(node, isRoot, parentAbsolute, parentLayoutMode),
+    ...buildSizeAndPositionCss(
+      node,
+      isRoot,
+      parentAbsolute,
+      parentLayoutMode,
+      childIndex,
+    ),
   );
 
   const isSvgVector = node.type === "VECTOR" && Boolean(node.assetId);
@@ -298,7 +333,14 @@ function buildNodeCssRules(
     }
     rules.push(`font-size: ${t.fontSize}px;`);
     if (typeof t.lineHeightPx === "number" && t.lineHeightPx > 0) {
-      rules.push(`line-height: ${t.lineHeightPx}px;`);
+      const isSingleLine = !t.characters.includes("\n");
+      const effectiveLineHeight =
+        isSingleLine &&
+        node.geometry.height > 0 &&
+        t.lineHeightPx > node.geometry.height * 1.15
+          ? node.geometry.height
+          : t.lineHeightPx;
+      rules.push(`line-height: ${effectiveLineHeight}px;`);
     } else if (typeof t.lineHeightPercent === "number" && t.lineHeightPercent > 0) {
       rules.push(`line-height: ${t.lineHeightPercent}%;`);
     }
@@ -320,11 +362,15 @@ function buildNodeCssRules(
     else if (t.textCase === "title") rules.push("text-transform: capitalize;");
 
     rules.push("margin: 0;");
-    rules.push(
-      t.textAutoResize === "width-and-height"
-        ? "white-space: pre;"
-        : "white-space: pre-wrap;",
-    );
+    if (
+      t.textAutoResize === "width-and-height" &&
+      node.sizingHorizontal === "hug"
+    ) {
+      rules.push("white-space: pre;");
+    } else {
+      rules.push("white-space: pre-wrap;");
+      rules.push("word-break: break-word;");
+    }
   } else if (node.type === "VECTOR" && node.assetId) {
     rules.push("display: block;");
   } else if ("children" in node) {
@@ -362,6 +408,7 @@ function renderNodeRecursive(
   isRoot: boolean,
   parentAbsolute: boolean,
   parentLayoutMode: "none" | "horizontal" | "vertical",
+  childIndex: number,
 ): string {
   if (node.unsupported && node.unsupported.length > 0) {
     diagnostics.push(...node.unsupported);
@@ -385,6 +432,7 @@ function renderNodeRecursive(
     isRoot,
     parentAbsolute,
     parentLayoutMode,
+    childIndex,
   );
   cssRules.push(`.${className} {\n  ${rules.join("\n  ")}\n}`);
 
@@ -409,7 +457,7 @@ function renderNodeRecursive(
 
   const childrenUseAbsolute = node.layout.mode === "none";
   const childrenHtml = node.children
-    .map((child) =>
+    .map((child, idx) =>
       renderNodeRecursive(
         child,
         sessionId,
@@ -419,6 +467,7 @@ function renderNodeRecursive(
         false,
         childrenUseAbsolute,
         node.layout.mode,
+        idx,
       ),
     )
     .join("\n");
@@ -443,6 +492,7 @@ export function renderIrSnapshot(snapshot: PortalIrSnapshot): {
     true,
     false,
     "none",
+    0,
   );
 
   const googleFontsUrls = buildGoogleFontsUrls(fonts);

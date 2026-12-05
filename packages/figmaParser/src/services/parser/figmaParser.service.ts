@@ -286,6 +286,10 @@ function parseNode(raw: RawFigmaNode, rootDiagnostics: IrDiagnostic[]): IrNode {
       width: Math.max(0, raw.width),
       height: Math.max(0, raw.height),
     },
+    rotation:
+      typeof raw.rotation === "number" && Math.abs(raw.rotation) > 0.01
+        ? raw.rotation
+        : undefined,
     positioning:
       raw.layoutPositioning === "ABSOLUTE"
         ? ("absolute" as const)

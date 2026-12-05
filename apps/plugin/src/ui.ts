@@ -22,6 +22,7 @@ interface ExtractedAsset {
 }
 
 const statusEl = document.getElementById("engine-status");
+const statusTextEl = document.getElementById("engine-status-text");
 const selectionEl = document.getElementById("selection-info");
 const startBtn = document.getElementById("start-preview") as HTMLButtonElement | null;
 const stopBtn = document.getElementById("stop-preview") as HTMLButtonElement | null;
@@ -46,21 +47,21 @@ function setSyncStatus(text: string) {
 }
 
 async function checkEngineHealth() {
-  if (!statusEl) return;
+  if (!statusEl || !statusTextEl) return;
   try {
     const res = await fetch(`${ENGINE_URL}/health`);
     if (res.ok) {
       engineConnected = true;
-      statusEl.textContent = "Connected to local Portal engine";
+      statusTextEl.textContent = "Connected";
       statusEl.dataset.state = "connected";
     } else {
       engineConnected = false;
-      statusEl.textContent = "Portal engine returned an error";
+      statusTextEl.textContent = "Disconnected";
       statusEl.dataset.state = "disconnected";
     }
   } catch {
     engineConnected = false;
-    statusEl.textContent = "Disconnected — start local Portal engine";
+    statusTextEl.textContent = "Disconnected";
     statusEl.dataset.state = "disconnected";
   }
   updateButtons();

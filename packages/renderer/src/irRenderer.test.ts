@@ -43,4 +43,41 @@ describe("renderIrSnapshot", () => {
     expect(result.output.html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(result.output.html).not.toContain("<script>alert(1)</script>");
   });
+
+  it("renders freeform absolute children with coordinates, z-index, and rotation", () => {
+    const snapshot: PortalIrSnapshot = {
+      schemaVersion: PORTAL_IR_SCHEMA_VERSION,
+      sessionId: "session-abs",
+      revision: 1,
+      source: { type: "figma" },
+      assets: [],
+      root: {
+        id: "10:1",
+        type: "FRAME",
+        name: "Freeform Root",
+        visible: true,
+        opacity: 1,
+        geometry: { width: 1280, height: 800 },
+        layout: { mode: "none" },
+        children: [
+          {
+            id: "10:2",
+            type: "RECTANGLE",
+            name: "Rotated Badge",
+            visible: true,
+            opacity: 1,
+            rotation: 15,
+            geometry: { x: 120, y: 240, width: 80, height: 40 },
+          },
+        ],
+      },
+    };
+
+    const result = renderIrSnapshot(snapshot);
+    expect(result.output.css).toContain("position: absolute;");
+    expect(result.output.css).toContain("left: 120px;");
+    expect(result.output.css).toContain("top: 240px;");
+    expect(result.output.css).toContain("z-index: 0;");
+    expect(result.output.css).toContain("transform: rotate(-15.00deg);");
+  });
 });
