@@ -65,7 +65,12 @@ const isEntrypoint =
   process.argv[1] &&
   import.meta.url.endsWith(process.argv[1].replace(/\\/g, "/"));
 
-if (isEntrypoint) {
+const defaultInstance =
+  process.env.VERCEL === "1" ? createEngineApp() : null;
+
+export default defaultInstance?.app;
+
+if (isEntrypoint && process.env.VERCEL !== "1") {
   const { server } = createEngineApp();
   server.listen(envConfig.PORTAL_PORT, envConfig.PORTAL_HOST, () => {
     console.log(

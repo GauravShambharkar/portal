@@ -299,8 +299,10 @@ export function createSession(
   }
 
   const session = sessionManager.createSession(parsed.data);
-  const baseUrl = `http://${envConfig.PORTAL_HOST}:${envConfig.PORTAL_PORT}`;
-  const wsBaseUrl = `ws://${envConfig.PORTAL_HOST}:${envConfig.PORTAL_PORT}`;
+  const baseUrl =
+    envConfig.PORTAL_PUBLIC_URL?.replace(/\/+$/, "") ??
+    `http://${envConfig.PORTAL_HOST}:${envConfig.PORTAL_PORT}`;
+  const wsBaseUrl = baseUrl.replace(/^http:/i, "ws:").replace(/^https:/i, "wss:");
 
   res.status(201).json(
     new ApiResponse(
