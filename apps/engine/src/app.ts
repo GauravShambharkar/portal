@@ -20,6 +20,7 @@ import { wsHub } from "./services/realtime/wsHub.service.js";
 
 export function createEngineApp() {
   const app = express();
+  app.set("trust proxy", 1);
 
   app.use(
     cors({

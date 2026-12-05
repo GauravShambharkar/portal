@@ -299,9 +299,12 @@ export function createSession(
   }
 
   const session = sessionManager.createSession(parsed.data);
+  const hostHeader = req.get("host");
   const baseUrl =
     envConfig.PORTAL_PUBLIC_URL?.replace(/\/+$/, "") ??
-    `http://${envConfig.PORTAL_HOST}:${envConfig.PORTAL_PORT}`;
+    (hostHeader
+      ? `${req.protocol}://${hostHeader}`
+      : `http://${envConfig.PORTAL_HOST}:${envConfig.PORTAL_PORT}`);
   const wsBaseUrl = baseUrl.replace(/^http:/i, "ws:").replace(/^https:/i, "wss:");
 
   res.status(201).json(
@@ -442,6 +445,34 @@ export async function servePreview(
       )
       .send(html);
   } catch (err) {
+    if (err instanceof ApiError && err.statusCode === 404) {
+      res
+        .status(404)
+        .setHeader("Content-Type", "text/html; charset=utf-8")
+        .send(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Session Not Found — Portal</title>
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #fafafa; color: #111827; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .card { max-width: 420px; background: #ffffff; border: 1px solid rgba(17,24,39,0.08); border-radius: 16px; padding: 24px; box-shadow: 0 8px 24px rgba(17,24,39,0.06); text-align: center; }
+    h1 { margin: 0 0 8px; font-size: 18px; }
+    p { margin: 0 0 18px; font-size: 13px; color: #6b7280; line-height: 1.5; }
+    a { display: inline-block; padding: 8px 16px; border-radius: 9999px; background: #111827; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 500; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Preview session not found</h1>
+    <p>This session (${escapeHtml(idParsed.data)}) has expired or the preview server restarted. Click <strong>Preview</strong> in the Portal Figma plugin to start a fresh session.</p>
+    <a href="/">View Active Sessions</a>
+  </div>
+</body>
+</html>`);
+      return;
+    }
     next(err);
   }
 }

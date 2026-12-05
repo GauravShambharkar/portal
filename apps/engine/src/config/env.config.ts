@@ -24,7 +24,7 @@ const envSchema = z.object({
 });
 
 const publicUrl =
-  process.env.PORTAL_PUBLIC_URL || process.env.FRONTEND_URL || undefined;
+  process.env.PORTAL_PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || undefined;
 
 const parsed = envSchema.safeParse({
   PORTAL_HOST: defaultHost,
