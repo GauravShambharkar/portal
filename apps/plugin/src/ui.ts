@@ -158,26 +158,32 @@ async function handleExtractedPayload(msg: {
     );
     if (newAssets.length > 0) {
       setSyncStatus(`Uploading ${newAssets.length} asset(s)...`);
-      for (const asset of newAssets) {
-        const assetRes = await fetch(
-          `${ENGINE_URL}/api/sessions/${session.sessionId}/assets`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "X-Portal-Token": session.capabilityToken,
-            },
-            body: JSON.stringify({
-              assetId: asset.id,
-              mimeType: asset.mimeType,
-              dataBase64: asset.dataBase64,
-            }),
-          },
+      const BATCH_SIZE = 8;
+      for (let i = 0; i < newAssets.length; i += BATCH_SIZE) {
+        const batch = newAssets.slice(i, i + BATCH_SIZE);
+        await Promise.all(
+          batch.map(async (asset) => {
+            const assetRes = await fetch(
+              `${ENGINE_URL}/api/sessions/${session.sessionId}/assets`,
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "X-Portal-Token": session.capabilityToken,
+                },
+                body: JSON.stringify({
+                  assetId: asset.id,
+                  mimeType: asset.mimeType,
+                  dataBase64: asset.dataBase64,
+                }),
+              },
+            );
+            if (!assetRes.ok) {
+              throw new Error(`Asset upload failed for ${asset.id}`);
+            }
+            session.uploadedAssets.add(asset.id);
+          }),
         );
-        if (!assetRes.ok) {
-          throw new Error(`Asset upload failed for ${asset.id}`);
-        }
-        session.uploadedAssets.add(asset.id);
       }
     }
 

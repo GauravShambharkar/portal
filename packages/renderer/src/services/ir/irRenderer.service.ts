@@ -158,6 +158,14 @@ function buildLayoutCss(node: IrFrameNode): string[] {
   return rules;
 }
 
+function hasOnlyAbsoluteChildren(node: IrNode): boolean {
+  if (!("children" in node)) return false;
+  const visibleChildren = node.children.filter((c) => c.visible);
+  if (visibleChildren.length === 0) return false;
+  if (node.layout.mode === "none") return true;
+  return visibleChildren.every((c) => c.positioning === "absolute");
+}
+
 function buildSizeAndPositionCss(
   node: IrNode,
   isRoot: boolean,
@@ -177,6 +185,7 @@ function buildSizeAndPositionCss(
     return rules;
   }
 
+  const isSvgVector = node.type === "VECTOR" && Boolean(node.assetId);
   const isAbsolute = parentAbsolute || node.positioning === "absolute";
   if (isAbsolute) {
     rules.push("position: absolute;");
@@ -189,11 +198,15 @@ function buildSizeAndPositionCss(
     ) {
       rules.push("width: fit-content;");
       rules.push(`min-width: ${node.geometry.width}px;`);
+    } else if (isSvgVector && node.geometry.width === 0) {
+      rules.push("width: auto; min-width: 1px;");
     } else {
       rules.push(`width: ${node.geometry.width}px;`);
     }
     if (node.type === "TEXT") {
       rules.push(`min-height: ${node.geometry.height}px;`);
+    } else if (isSvgVector && node.geometry.height === 0) {
+      rules.push("height: auto; min-height: 1px;");
     } else {
       rules.push(`height: ${node.geometry.height}px;`);
     }
@@ -216,6 +229,8 @@ function buildSizeAndPositionCss(
     rules.push("align-self: stretch;");
   }
 
+  const onlyAbsoluteChildren = hasOnlyAbsoluteChildren(node);
+
   // Horizontal sizing
   if (node.sizingHorizontal === "fill") {
     if (parentLayoutMode === "horizontal") {
@@ -223,8 +238,10 @@ function buildSizeAndPositionCss(
     } else {
       rules.push("width: 100%;");
     }
-  } else if (node.sizingHorizontal === "hug") {
+  } else if (node.sizingHorizontal === "hug" && !onlyAbsoluteChildren) {
     rules.push("width: fit-content;");
+  } else if (isSvgVector && node.geometry.width === 0) {
+    rules.push("width: auto; min-width: 1px;");
   } else {
     rules.push(`width: ${node.geometry.width}px;`);
   }
@@ -236,10 +253,12 @@ function buildSizeAndPositionCss(
     } else {
       rules.push("align-self: stretch;");
     }
-  } else if (node.sizingVertical === "hug") {
+  } else if (node.sizingVertical === "hug" && !onlyAbsoluteChildren) {
     rules.push("height: fit-content;");
   } else if (node.type === "TEXT") {
     rules.push(`min-height: ${node.geometry.height}px;`);
+  } else if (isSvgVector && node.geometry.height === 0) {
+    rules.push("height: auto; min-height: 1px;");
   } else {
     rules.push(`height: ${node.geometry.height}px;`);
   }

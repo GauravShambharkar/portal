@@ -80,4 +80,53 @@ describe("renderIrSnapshot", () => {
     expect(result.output.css).toContain("z-index: 0;");
     expect(result.output.css).toContain("transform: rotate(-15.00deg);");
   });
+
+  it("preserves explicit height on hug containers whose children are all absolute", () => {
+    const snapshot: PortalIrSnapshot = {
+      schemaVersion: PORTAL_IR_SCHEMA_VERSION,
+      sessionId: "session-hug-abs",
+      revision: 1,
+      source: { type: "figma" },
+      assets: [],
+      root: {
+        id: "20:1",
+        type: "FRAME",
+        name: "Root",
+        visible: true,
+        opacity: 1,
+        geometry: { width: 900, height: 400 },
+        layout: { mode: "vertical" },
+        children: [
+          {
+            id: "20:2",
+            type: "FRAME",
+            name: "Chart Wrapper",
+            visible: true,
+            opacity: 1,
+            sizingHorizontal: "fill",
+            sizingVertical: "hug",
+            clipsContent: true,
+            geometry: { width: 850, height: 320 },
+            layout: { mode: "vertical" },
+            children: [
+              {
+                id: "20:3",
+                type: "VECTOR",
+                name: "Line Chart",
+                visible: true,
+                opacity: 1,
+                positioning: "absolute",
+                geometry: { x: 40, y: 20, width: 740, height: 280 },
+                assetId: "vec-20_3",
+              },
+            ],
+          },
+        ],
+      },
+    };
+
+    const result = renderIrSnapshot(snapshot);
+    expect(result.output.css).toContain("height: 320px;");
+    expect(result.output.css).not.toContain("height: fit-content;");
+  });
 });

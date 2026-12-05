@@ -384,12 +384,21 @@ function parseNode(raw: RawFigmaNode, rootDiagnostics: IrDiagnostic[]): IrNode {
     raw.type === "FRAME" ||
     raw.type === "SECTION" ||
     raw.type === "COMPONENT" ||
+    raw.type === "COMPONENT_SET" ||
     raw.type === "INSTANCE" ||
-    raw.type === "GROUP"
+    raw.type === "GROUP" ||
+    (!raw.vectorAssetId && Array.isArray(raw.children) && raw.children.length > 0)
   ) {
+    const normalizedType =
+      raw.type === "SECTION" ||
+      raw.type === "COMPONENT" ||
+      raw.type === "INSTANCE" ||
+      raw.type === "GROUP"
+        ? raw.type
+        : "FRAME";
     return {
       ...base,
-      type: raw.type,
+      type: normalizedType,
       layout: mapLayout(raw),
       clipsContent: raw.clipsContent,
       children: (raw.children ?? []).map((child) =>

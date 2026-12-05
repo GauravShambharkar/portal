@@ -1,6 +1,6 @@
 import { extractFigmaNodeTree } from "./extractors/figma/nodeExtractor.extractor.js";
 
-figma.showUI(__html__, { width: 264, height: 236, themeColors: true });
+figma.showUI(__html__, { width: 264, height: 256, themeColors: true });
 
 let activeRootId: string | null = null;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;

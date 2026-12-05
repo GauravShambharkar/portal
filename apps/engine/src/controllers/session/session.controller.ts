@@ -26,16 +26,39 @@ const uploadAssetBodySchema = z.object({
 });
 
 export function getIndex(_req: Request, res: Response): void {
-  const sessions = sessionManager.listSessions();
+  const sessions = sessionManager
+    .listSessions()
+    .slice()
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
   const listHtml =
     sessions.length === 0
-      ? "<p>No active preview sessions yet. Open the <strong>Portal</strong> plugin in Figma, select a Frame, and click <strong>Preview in Browser</strong>.</p>"
-      : `<ul>${sessions
+      ? `<div class="empty">
+          <div class="empty-title">No active preview sessions</div>
+          <p class="empty-desc">Open the <strong>Portal</strong> plugin in Figma Desktop, select any Frame or Section, and click <strong>Preview</strong>.</p>
+          <div class="steps">
+            <div class="step"><span class="step-num">1</span><span>Select a Frame in Figma</span></div>
+            <div class="step"><span class="step-num">2</span><span>Click <strong>Preview</strong> in Portal</span></div>
+            <div class="step"><span class="step-num">3</span><span>Edit live &amp; inspect here</span></div>
+          </div>
+        </div>`
+      : `<div class="session-list">${sessions
           .map(
             (s) =>
-              `<li><a href="/preview/${encodeURIComponent(s.sessionId)}">${escapeHtml(s.rootName)}</a> (${escapeHtml(s.status)} &middot; rev ${s.revision})</li>`,
+              `<a class="session-card" href="/preview/${encodeURIComponent(s.sessionId)}">
+                <div class="session-info">
+                  <div class="session-name">${escapeHtml(s.rootName)}</div>
+                  <div class="session-meta">
+                    <span class="badge" data-state="${escapeHtml(s.status)}">${escapeHtml(s.status)}</span>
+                    <span>rev ${s.revision}</span>
+                    <span>&middot;</span>
+                    <span>${escapeHtml(s.sessionId)}</span>
+                  </div>
+                </div>
+                <span class="open-pill">Open &rarr;</span>
+              </a>`,
           )
-          .join("")}</ul>`;
+          .join("")}</div>`;
 
   res
     .status(200)
@@ -44,19 +67,210 @@ export function getIndex(_req: Request, res: Response): void {
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Portal Local Engine</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Portal — Local Preview Engine</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 48px auto; padding: 0 20px; color: #111827; }
-    h1 { margin-bottom: 8px; }
-    .meta { color: #6b7280; margin-bottom: 24px; }
-    a { color: #2563eb; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #fafafa;
+      color: #111827;
+      min-height: 100vh;
+      padding: 48px 20px;
+    }
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .sub {
+      margin: 0;
+      font-size: 13px;
+      color: #6b7280;
+      font-variant-numeric: tabular-nums;
+    }
+    .engine-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: #ffffff;
+      border: 1px solid rgba(17, 24, 39, 0.08);
+      border-radius: 9999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #059669;
+      box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: #10b981;
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #6b7280;
+      margin: 0 0 8px 2px;
+    }
+    .session-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .session-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      background: #ffffff;
+      border: 1px solid rgba(17, 24, 39, 0.08);
+      border-radius: 14px;
+      text-decoration: none;
+      color: inherit;
+      box-shadow: 0 1px 3px rgba(17, 24, 39, 0.03);
+      transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease, border-color 150ms ease;
+    }
+    .session-card:hover {
+      transform: translateY(-1px);
+      border-color: rgba(17, 24, 39, 0.16);
+      box-shadow: 0 6px 18px rgba(17, 24, 39, 0.06);
+    }
+    .session-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .session-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: #111827;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .session-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #6b7280;
+    }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 500;
+      background: #f3f4f6;
+      color: #4b5563;
+    }
+    .badge[data-state="live"] { background: #ecfdf5; color: #059669; }
+    .badge[data-state="stopped"],
+    .badge[data-state="stale"] { background: #fffbeb; color: #d97706; }
+    .badge[data-state="error"] { background: #fef2f2; color: #dc2626; }
+    .open-pill {
+      flex-shrink: 0;
+      padding: 6px 12px;
+      border-radius: 9999px;
+      background: #111827;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .empty {
+      background: #ffffff;
+      border: 1px solid rgba(17, 24, 39, 0.08);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 2px 8px rgba(17, 24, 39, 0.03);
+    }
+    .empty-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .empty-desc {
+      margin: 0 0 16px;
+      font-size: 13px;
+      color: #6b7280;
+      line-height: 1.5;
+    }
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #f9fafb;
+      font-size: 12px;
+      color: #374151;
+    }
+    .step-num {
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: #111827;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    @media (max-width: 560px) {
+      .steps { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
-  <h1>Portal Local Preview Engine</h1>
-  <p class="meta">Running on http://${escapeHtml(envConfig.PORTAL_HOST)}:${envConfig.PORTAL_PORT}</p>
-  <h2>Active Sessions</h2>
-  ${listHtml}
+  <main class="container">
+    <header class="header">
+      <div class="brand">
+        <h1>Portal</h1>
+        <p class="sub">http://${escapeHtml(envConfig.PORTAL_HOST)}:${envConfig.PORTAL_PORT}</p>
+      </div>
+      <div class="engine-pill">
+        <span class="dot"></span>
+        <span>Engine Running</span>
+      </div>
+    </header>
+    <section>
+      <div class="section-title">Sessions (${sessions.length})</div>
+      ${listHtml}
+    </section>
+  </main>
 </body>
 </html>`);
 }

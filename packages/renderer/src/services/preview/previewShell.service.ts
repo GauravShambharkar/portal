@@ -33,6 +33,9 @@ export function buildPreviewRuntimeJs(sessionId: string, revision: number): stri
   var modeButtons = document.querySelectorAll("[data-portal-mode]");
   var presetButtons = document.querySelectorAll("[data-portal-preset]");
 
+  var currentMode = "full";
+  var currentPresetWidth = 0;
+
   function setStatus(text, state) {
     if (statusEl) {
       statusEl.textContent = text;
@@ -43,13 +46,17 @@ export function buildPreviewRuntimeJs(sessionId: string, revision: number): stri
     }
   }
 
-  var currentMode = "full";
-  var currentPresetWidth = 0;
+  function updateActiveButton(activeBtn) {
+    modeButtons.forEach(function (b) { b.removeAttribute("data-active"); });
+    presetButtons.forEach(function (b) { b.removeAttribute("data-active"); });
+    if (activeBtn) activeBtn.setAttribute("data-active", "true");
+  }
 
-  function applyScale(mode, customWidth) {
+  function applyScale(mode, customWidth, activeBtn) {
     if (!frameEl || !stageEl) return;
     currentMode = mode;
     if (customWidth) currentPresetWidth = customWidth;
+    if (activeBtn) updateActiveButton(activeBtn);
     var origW = Number(frameEl.getAttribute("data-width")) || 1440;
     frameEl.style.transform = "none";
     frameEl.style.zoom = "1";
@@ -70,50 +77,63 @@ export function buildPreviewRuntimeJs(sessionId: string, revision: number): stri
     }
   }
 
-  window.addEventListener("resize", function () {
-    if (currentMode === "full" || currentMode === "fit") {
-      applyScale(currentMode, currentPresetWidth);
-    }
-  });
-
-  applyScale("full");
+  function setModalOpen(open) {
+    if (!modalEl || !toggleBtn) return;
+    modalEl.setAttribute("data-open", open ? "true" : "false");
+    modalEl.setAttribute("aria-hidden", open ? "false" : "true");
+    toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
 
   if (toggleBtn && modalEl) {
     toggleBtn.addEventListener("click", function () {
-      var isHidden = modalEl.hasAttribute("hidden");
-      if (isHidden) {
-        modalEl.removeAttribute("hidden");
-      } else {
-        modalEl.setAttribute("hidden", "");
-      }
+      var isOpen = modalEl.getAttribute("data-open") === "true";
+      setModalOpen(!isOpen);
     });
   }
 
   if (closeBtn && modalEl) {
     closeBtn.addEventListener("click", function () {
-      modalEl.setAttribute("hidden", "");
+      setModalOpen(false);
     });
   }
 
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && modalEl && !modalEl.hasAttribute("hidden")) {
-      modalEl.setAttribute("hidden", "");
+    if (e.key === "Escape" && modalEl && modalEl.getAttribute("data-open") === "true") {
+      setModalOpen(false);
+    }
+  });
+
+  document.addEventListener("click", function (e) {
+    if (!modalEl || !toggleBtn) return;
+    if (modalEl.getAttribute("data-open") !== "true") return;
+    var widget = modalEl.parentElement;
+    if (widget && !widget.contains(e.target)) {
+      setModalOpen(false);
     }
   });
 
   modeButtons.forEach(function (btn) {
     btn.addEventListener("click", function () {
       var mode = btn.getAttribute("data-portal-mode");
-      applyScale(mode);
+      applyScale(mode, 0, btn);
     });
   });
 
   presetButtons.forEach(function (btn) {
     btn.addEventListener("click", function () {
       var w = Number(btn.getAttribute("data-portal-preset"));
-      applyScale("preset", w);
+      applyScale("preset", w, btn);
     });
   });
+
+  window.addEventListener("resize", function () {
+    if (currentMode === "full" || currentMode === "fit") {
+      applyScale(currentMode, currentPresetWidth);
+    }
+  });
+
+  var defaultBtn = document.querySelector('[data-portal-mode="full"]');
+  applyScale("full", 0, defaultBtn);
 
   function connectWs() {
     var proto = location.protocol === "https:" ? "wss:" : "ws:";
@@ -130,9 +150,9 @@ export function buildPreviewRuntimeJs(sessionId: string, revision: number): stri
         if (msg.type === "preview.rendered" && typeof msg.revision === "number" && msg.revision > currentRevision) {
           location.reload();
         } else if (msg.type === "preview.stop") {
-          setStatus("Stopped · last rev " + currentRevision, "stopped");
+          setStatus("Stopped · rev " + currentRevision, "stopped");
         } else if (msg.type === "preview.error") {
-          setStatus("Error · showing rev " + currentRevision, "error");
+          setStatus("Error · rev " + currentRevision, "error");
         }
       } catch (e) {
         // ignore malformed message
@@ -140,7 +160,7 @@ export function buildPreviewRuntimeJs(sessionId: string, revision: number): stri
     });
 
     ws.addEventListener("close", function () {
-      setStatus("Disconnected · showing rev " + currentRevision, "disconnected");
+      setStatus("Offline · rev " + currentRevision, "disconnected");
       setTimeout(connectWs, 2000);
     });
   }
@@ -156,7 +176,7 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
   const runtimeJs = buildPreviewRuntimeJs(options.sessionId, options.revision);
   const diagnosticsBadge =
     options.diagnosticsCount && options.diagnosticsCount > 0
-      ? `<span class="portal-badge portal-badge-warn">${options.diagnosticsCount} diagnostic(s)</span>`
+      ? `<span class="portal-badge portal-badge-warn">${options.diagnosticsCount} note(s)</span>`
       : "";
   const fontsLink =
     options.googleFontsUrls && options.googleFontsUrls.length > 0
@@ -202,45 +222,80 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
       bottom: 16px;
       z-index: 99999;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      font-size: 13px;
-      color: #f3f4f6;
+      font-size: 12px;
+      color: #111827;
       display: flex;
       flex-direction: column;
       align-items: flex-end;
-      gap: 10px;
+      gap: 8px;
+      pointer-events: none;
     }
     .portal-modal {
-      width: 300px;
-      background: #1a1d24;
-      border: 1px solid #2b303b;
-      border-radius: 12px;
-      padding: 14px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      width: 272px;
+      background: #ffffff;
+      border: 1px solid rgba(17, 24, 39, 0.08);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 12px 32px rgba(17, 24, 39, 0.12), 0 2px 6px rgba(17, 24, 39, 0.04);
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
+      opacity: 0;
+      transform: translateY(8px) scale(0.96);
+      transform-origin: bottom right;
+      pointer-events: none;
+      visibility: hidden;
+      transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+                  visibility 200ms;
     }
-    .portal-modal[hidden] {
-      display: none;
+    .portal-modal[data-open="true"] {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+      visibility: visible;
     }
     .portal-modal-header {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
       gap: 8px;
     }
-    .portal-title { font-weight: 600; color: #ffffff; font-size: 14px; }
-    .portal-dims { color: #9ca3af; font-size: 12px; font-variant-numeric: tabular-nums; margin-top: 2px; }
-    .portal-close {
-      background: transparent;
-      border: 0;
-      color: #9ca3af;
-      cursor: pointer;
-      font-size: 16px;
-      line-height: 1;
-      padding: 2px 4px;
+    .portal-title {
+      font-weight: 600;
+      color: #111827;
+      font-size: 13px;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .portal-close:hover { color: #ffffff; }
+    .portal-dims {
+      color: #6b7280;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+    .portal-close {
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #f3f4f6;
+      border: 0;
+      color: #6b7280;
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+    .portal-close:hover {
+      background: #e5e7eb;
+      color: #111827;
+    }
     .portal-status-row {
       display: flex;
       align-items: center;
@@ -253,47 +308,69 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
       gap: 6px;
     }
     .portal-btn {
-      background: #252a34;
-      color: #e5e7eb;
-      border: 1px solid #363c4a;
-      border-radius: 6px;
-      padding: 6px 8px;
-      font-size: 12px;
+      background: #f9fafb;
+      color: #374151;
+      border: 1px solid rgba(17, 24, 39, 0.08);
+      border-radius: 9999px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 500;
       cursor: pointer;
       text-align: center;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
     }
-    .portal-btn:hover { background: #313846; }
+    .portal-btn:hover {
+      background: #f3f4f6;
+      color: #111827;
+    }
+    .portal-btn:active {
+      transform: scale(0.97);
+    }
+    .portal-btn[data-active="true"] {
+      background: #111827;
+      color: #ffffff;
+      border-color: #111827;
+    }
     .portal-badge {
       padding: 3px 8px;
-      border-radius: 999px;
+      border-radius: 9999px;
       font-size: 11px;
-      background: #252a34;
-      color: #d1d5db;
+      font-weight: 500;
+      background: #f3f4f6;
+      color: #4b5563;
     }
-    .portal-badge[data-state="live"] { background: #064e3b; color: #6ee7b7; }
+    .portal-badge[data-state="live"] { background: #ecfdf5; color: #059669; }
     .portal-badge[data-state="disconnected"],
-    .portal-badge[data-state="stopped"] { background: #78350f; color: #fcd34d; }
-    .portal-badge[data-state="error"] { background: #7f1d1d; color: #fca5a5; }
-    .portal-badge-warn { background: #78350f; color: #fde68a; }
+    .portal-badge[data-state="stopped"] { background: #fffbeb; color: #d97706; }
+    .portal-badge[data-state="error"] { background: #fef2f2; color: #dc2626; }
+    .portal-badge-warn { background: #fffbeb; color: #b45309; }
     .portal-fab {
+      pointer-events: auto;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      background: #1a1d24;
-      color: #f3f4f6;
-      border: 1px solid #2b303b;
-      border-radius: 999px;
+      gap: 7px;
+      background: #ffffff;
+      color: #111827;
+      border: 1px solid rgba(17, 24, 39, 0.08);
+      border-radius: 9999px;
       padding: 8px 14px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 8px 24px rgba(17, 24, 39, 0.12), 0 1px 3px rgba(17, 24, 39, 0.06);
+      transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms ease;
     }
-    .portal-fab:hover { background: #252a34; }
+    .portal-fab:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 28px rgba(17, 24, 39, 0.16), 0 2px 4px rgba(17, 24, 39, 0.06);
+    }
+    .portal-fab:active {
+      transform: scale(0.97);
+    }
     .portal-fab-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 999px;
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
       background: #10b981;
     }
     .portal-fab-dot[data-state="disconnected"],
@@ -310,9 +387,9 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
   </main>
 
   <aside class="portal-widget" data-session-id="${safeSessionId}">
-    <div id="portal-modal" class="portal-modal" role="dialog" aria-label="Portal Preview Settings" hidden>
+    <div id="portal-modal" class="portal-modal" role="dialog" aria-label="Portal Preview Settings" data-open="false" aria-hidden="true">
       <div class="portal-modal-header">
-        <div>
+        <div style="min-width: 0;">
           <div class="portal-title">${safeTitle}</div>
           <div class="portal-dims">${options.frameWidth} &times; ${options.frameHeight}</div>
         </div>
@@ -323,15 +400,15 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
         ${diagnosticsBadge}
       </div>
       <div class="portal-controls">
-        <button type="button" class="portal-btn" data-portal-mode="full">Full Width (100%)</button>
+        <button type="button" class="portal-btn" data-portal-mode="full">Full (100%)</button>
         <button type="button" class="portal-btn" data-portal-mode="actual">Actual Size</button>
         <button type="button" class="portal-btn" data-portal-mode="fit">Fit</button>
-        <button type="button" class="portal-btn" data-portal-preset="1440">Desktop (1440)</button>
-        <button type="button" class="portal-btn" data-portal-preset="768">Tablet (768)</button>
-        <button type="button" class="portal-btn" data-portal-preset="390">Mobile (390)</button>
+        <button type="button" class="portal-btn" data-portal-preset="1440">Desktop</button>
+        <button type="button" class="portal-btn" data-portal-preset="768">Tablet</button>
+        <button type="button" class="portal-btn" data-portal-preset="390">Mobile</button>
       </div>
     </div>
-    <button id="portal-fab-toggle" class="portal-fab" type="button" aria-label="Toggle Portal Settings">
+    <button id="portal-fab-toggle" class="portal-fab" type="button" aria-expanded="false" aria-label="Toggle Portal Settings">
       <span id="portal-fab-dot" class="portal-fab-dot" data-state="live"></span>
       <span>Portal</span>
     </button>
