@@ -1,6 +1,8 @@
 import { parseFigmaExtractionToIr, type RawFigmaNode } from "@repo/figma-parser";
 
-const ENGINE_URL = "http://localhost:4173";
+const LOCAL_ENGINE_URL = "http://localhost:4173";
+const CLOUD_ENGINE_URL = "https://portal-api-ykx7.onrender.com";
+let ENGINE_URL = CLOUD_ENGINE_URL;
 
 interface ActiveSession {
   sessionId: string;
@@ -49,8 +51,28 @@ function setSyncStatus(text: string) {
 async function checkEngineHealth() {
   if (!statusEl || !statusTextEl) return;
   try {
-    const res = await fetch(`${ENGINE_URL}/health`);
-    if (res.ok) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1200);
+    const localRes = await fetch(`${LOCAL_ENGINE_URL}/health`, {
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (localRes.ok) {
+      ENGINE_URL = LOCAL_ENGINE_URL;
+      engineConnected = true;
+      statusTextEl.textContent = "Local";
+      statusEl.dataset.state = "connected";
+      updateButtons();
+      return;
+    }
+  } catch {
+    // fall back to cloud engine
+  }
+
+  try {
+    const cloudRes = await fetch(`${CLOUD_ENGINE_URL}/health`);
+    if (cloudRes.ok) {
+      ENGINE_URL = CLOUD_ENGINE_URL;
       engineConnected = true;
       statusTextEl.textContent = "Connected";
       statusEl.dataset.state = "connected";

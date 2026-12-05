@@ -23,11 +23,14 @@ const envSchema = z.object({
   PORTAL_PUBLIC_URL: z.string().url().optional(),
 });
 
+const publicUrl =
+  process.env.PORTAL_PUBLIC_URL || process.env.FRONTEND_URL || undefined;
+
 const parsed = envSchema.safeParse({
   PORTAL_HOST: defaultHost,
   PORTAL_PORT: defaultPort,
   PORTAL_DATA_DIR: defaultDataDir,
-  PORTAL_PUBLIC_URL: process.env.PORTAL_PUBLIC_URL || undefined,
+  PORTAL_PUBLIC_URL: publicUrl,
 });
 
 if (!parsed.success) {

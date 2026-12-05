@@ -5,7 +5,7 @@
   "type": "module",
   "main": "./dist/app.js",
   "scripts": {
-    "build": "tsc",
+    "build": "npm run build -w @repo/shared -w @repo/design-schema && npm run build -w @repo/asset-manager -w @repo/renderer && tsc",
     "dev": "tsx watch src/app.ts",
     "start": "node dist/app.js",
     "typecheck": "tsc --noEmit",

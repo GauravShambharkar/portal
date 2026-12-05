@@ -29,7 +29,9 @@ export function createEngineApp() {
           origin === "null" ||
           origin.startsWith("http://127.0.0.1") ||
           origin.startsWith("http://localhost") ||
-          origin === "https://www.figma.com"
+          origin === "https://www.figma.com" ||
+          (envConfig.PORTAL_PUBLIC_URL &&
+            origin === envConfig.PORTAL_PUBLIC_URL.replace(/\/+$/, ""))
         ) {
           callback(null, true);
           return;

@@ -7,8 +7,8 @@
   "editorType": ["figma"],
   "documentAccess": "dynamic-page",
   "networkAccess": {
-    "allowedDomains": ["none"],
+    "allowedDomains": ["https://portal-api-ykx7.onrender.com"],
     "devAllowedDomains": ["http://localhost:4173"],
-    "reasoning": "Portal connects to the user's local Portal preview engine on localhost:4173 to render live browser previews."
+    "reasoning": "Portal connects to the Portal preview engine (https://portal-api-ykx7.onrender.com or local localhost:4173) to render live browser previews."
   }
 }
