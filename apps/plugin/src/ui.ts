@@ -1,7 +1,7 @@
 import { parseFigmaExtractionToIr, type RawFigmaNode } from "@repo/figma-parser";
 
 const LOCAL_ENGINE_URL = "http://localhost:4173";
-const CLOUD_ENGINE_URL = "https://portal-api-ykx7.onrender.com";
+const CLOUD_ENGINE_URL = "https://liveportalui.vercel.app";
 let ENGINE_URL = CLOUD_ENGINE_URL;
 
 interface ActiveSession {

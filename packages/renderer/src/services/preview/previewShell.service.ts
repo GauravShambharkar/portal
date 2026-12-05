@@ -135,12 +135,37 @@ export function buildPreviewRuntimeJs(sessionId: string, revision: number): stri
   var defaultBtn = document.querySelector('[data-portal-mode="full"]');
   applyScale("full", 0, defaultBtn);
 
+  var pollTimer = null;
+
+  function startHttpPolling() {
+    if (pollTimer) return;
+    pollTimer = setInterval(function () {
+      fetch("/api/sessions/" + encodeURIComponent(sessionId))
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (json) {
+          if (!json || !json.data) return;
+          if (typeof json.data.revision === "number" && json.data.revision > currentRevision) {
+            location.reload();
+          } else if (json.data.status === "live") {
+            setStatus("Live · rev " + currentRevision, "live");
+          } else if (json.data.status === "stopped") {
+            setStatus("Stopped · rev " + currentRevision, "stopped");
+          }
+        })
+        .catch(function () {});
+    }, 2500);
+  }
+
   function connectWs() {
     var proto = location.protocol === "https:" ? "wss:" : "ws:";
     var ws = new WebSocket(proto + "//" + location.host + "/ws?sessionId=" + encodeURIComponent(sessionId));
 
     ws.addEventListener("open", function () {
       setStatus("Live · rev " + currentRevision, "live");
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
     });
 
     ws.addEventListener("message", function (event) {
@@ -160,8 +185,11 @@ export function buildPreviewRuntimeJs(sessionId: string, revision: number): stri
     });
 
     ws.addEventListener("close", function () {
-      setStatus("Offline · rev " + currentRevision, "disconnected");
-      setTimeout(connectWs, 2000);
+      startHttpPolling();
+    });
+
+    ws.addEventListener("error", function () {
+      startHttpPolling();
     });
   }
 

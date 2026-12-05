@@ -7,8 +7,8 @@
   "editorType": ["figma"],
   "documentAccess": "dynamic-page",
   "networkAccess": {
-    "allowedDomains": ["https://portal-api-ykx7.onrender.com"],
+    "allowedDomains": ["https://liveportalui.vercel.app"],
     "devAllowedDomains": ["http://localhost:4173"],
-    "reasoning": "Portal connects to the Portal preview engine (https://portal-api-ykx7.onrender.com or local localhost:4173) to render live browser previews."
+    "reasoning": "Portal connects to the Portal preview engine (https://liveportalui.vercel.app or local localhost:4173) to render live browser previews."
   }
 }
