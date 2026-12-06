@@ -49,11 +49,29 @@
       background: rgba(239, 68, 68, 0.16);
       color: #ef4444;
     }
+    .badge[data-state="checking"] {
+      background: rgba(59, 130, 246, 0.14);
+      color: #3b82f6;
+    }
     .dot {
       width: 6px;
       height: 6px;
       border-radius: 999px;
       background: currentColor;
+    }
+    .spinner {
+      display: none;
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      border: 1.5px solid currentColor;
+      border-top-color: transparent;
+      animation: portalSpin 0.7s linear infinite;
+    }
+    .badge[data-state="checking"] .dot { display: none; }
+    .badge[data-state="checking"] .spinner { display: inline-block; }
+    @keyframes portalSpin {
+      to { transform: rotate(360deg); }
     }
     .card {
       border: 1px solid var(--figma-color-border, #e5e7eb);
@@ -115,9 +133,10 @@
 <body>
   <div class="header">
     <div class="header-left">
-      <span id="engine-status" class="badge" data-state="disconnected">
+      <span id="engine-status" class="badge" data-state="checking">
         <span class="dot"></span>
-        <span id="engine-status-text">Checking</span>
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="engine-status-text">Connecting...</span>
       </span>
     </div>
     <button id="retry-connect" class="secondary" type="button">Retry</button>

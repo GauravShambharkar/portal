@@ -50,43 +50,51 @@ function setSyncStatus(text: string) {
 
 async function checkEngineHealth() {
   if (!statusEl || !statusTextEl) return;
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 1200);
-    const localRes = await fetch(`${LOCAL_ENGINE_URL}/health`, {
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-    if (localRes.ok) {
-      ENGINE_URL = LOCAL_ENGINE_URL;
-      engineConnected = true;
-      statusTextEl.textContent = "Local";
-      statusEl.dataset.state = "connected";
-      updateButtons();
-      return;
-    }
-  } catch {
-    // fall back to cloud engine
-  }
+  statusEl.dataset.state = "checking";
+  statusTextEl.textContent = "Connecting...";
+  if (retryBtn) retryBtn.disabled = true;
 
   try {
-    const cloudRes = await fetch(`${CLOUD_ENGINE_URL}/health`);
-    if (cloudRes.ok) {
-      ENGINE_URL = CLOUD_ENGINE_URL;
-      engineConnected = true;
-      statusTextEl.textContent = "Connected";
-      statusEl.dataset.state = "connected";
-    } else {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 1200);
+      const localRes = await fetch(`${LOCAL_ENGINE_URL}/health`, {
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (localRes.ok) {
+        ENGINE_URL = LOCAL_ENGINE_URL;
+        engineConnected = true;
+        statusTextEl.textContent = "Local";
+        statusEl.dataset.state = "connected";
+        updateButtons();
+        return;
+      }
+    } catch {
+      // fall back to cloud engine
+    }
+
+    try {
+      const cloudRes = await fetch(`${CLOUD_ENGINE_URL}/health`);
+      if (cloudRes.ok) {
+        ENGINE_URL = CLOUD_ENGINE_URL;
+        engineConnected = true;
+        statusTextEl.textContent = "Connected";
+        statusEl.dataset.state = "connected";
+      } else {
+        engineConnected = false;
+        statusTextEl.textContent = "Disconnected";
+        statusEl.dataset.state = "disconnected";
+      }
+    } catch {
       engineConnected = false;
       statusTextEl.textContent = "Disconnected";
       statusEl.dataset.state = "disconnected";
     }
-  } catch {
-    engineConnected = false;
-    statusTextEl.textContent = "Disconnected";
-    statusEl.dataset.state = "disconnected";
+  } finally {
+    if (retryBtn) retryBtn.disabled = false;
+    updateButtons();
   }
-  updateButtons();
 }
 
 function updateButtons() {

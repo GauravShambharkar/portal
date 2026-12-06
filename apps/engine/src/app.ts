@@ -23,12 +23,18 @@ export function createEngineApp() {
   const app = express();
   app.set("trust proxy", 1);
 
-  app.use(
+  app.use((req, res, next) => {
+    const requestHost = req.get("host");
+    const sameOriginHttp = requestHost ? `http://${requestHost}` : "";
+    const sameOriginHttps = requestHost ? `https://${requestHost}` : "";
+
     cors({
       origin: (origin, callback) => {
         if (
           !origin ||
           origin === "null" ||
+          origin === sameOriginHttp ||
+          origin === sameOriginHttps ||
           origin.startsWith("http://127.0.0.1") ||
           origin.startsWith("http://localhost") ||
           origin === "https://www.figma.com" ||
@@ -41,8 +47,8 @@ export function createEngineApp() {
         callback(new Error("Origin not allowed by Portal engine CORS"));
       },
       credentials: false,
-    }),
-  );
+    })(req, res, next);
+  });
 
   app.use(express.json({ limit: "50mb" }));
 
