@@ -5,6 +5,7 @@
   "session": {
     "create": "/api/sessions",
     "get": "/api/sessions/:id",
+    "delete": "/api/sessions/:id",
     "snapshot": "/api/sessions/:id/snapshot",
     "update": "/api/sessions/:id/update",
     "assets": "/api/sessions/:id/assets",

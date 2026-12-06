@@ -1,12 +1,15 @@
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createEngineApp } from "./app.js";
 
 describe("Portal Engine API", () => {
   let baseUrl = "";
   let closeServer: () => Promise<void>;
 
   beforeAll(async () => {
+    process.env.REDIS_URL = "";
+    process.env.UPSTASH_REDIS_REST_URL = "";
+    process.env.UPSTASH_REDIS_REST_TOKEN = "";
+    const { createEngineApp } = await import("./app.js");
     const { server } = createEngineApp();
     await new Promise<void>((resolve) => {
       server.listen(0, "127.0.0.1", () => resolve());
@@ -109,5 +112,14 @@ describe("Portal Engine API", () => {
     const assetGetRes = await fetch(`${baseUrl}/assets/${sessionId}/img-pixel`);
     expect(assetGetRes.status).toBe(200);
     expect(assetGetRes.headers.get("content-type")).toContain("image/png");
+
+    // Delete session must remove it
+    const deleteRes = await fetch(`${baseUrl}/api/sessions/${sessionId}`, {
+      method: "DELETE",
+    });
+    expect(deleteRes.status).toBe(200);
+
+    const afterDeleteRes = await fetch(`${baseUrl}/api/sessions/${sessionId}`);
+    expect(afterDeleteRes.status).toBe(404);
   });
 });

@@ -54,10 +54,10 @@ export async function getIndex(
               <div class="step"><span class="step-num">3</span><span>Edit live &amp; inspect here</span></div>
             </div>
           </div>`
-        : `<div class="session-list">${sessions
+        : `<div class="session-list" id="session-list">${sessions
             .map(
               (s) =>
-                `<a class="session-card" href="/preview/${encodeURIComponent(s.sessionId)}">
+                `<div class="session-card" data-session-id="${escapeHtml(s.sessionId)}">
                   <div class="session-info">
                     <div class="session-name">${escapeHtml(s.rootName)}</div>
                     <div class="session-meta">
@@ -67,8 +67,11 @@ export async function getIndex(
                       <span>${escapeHtml(s.sessionId)}</span>
                     </div>
                   </div>
-                  <span class="open-pill">Open &rarr;</span>
-                </a>`,
+                  <div class="card-actions">
+                    <button type="button" class="remove-pill" data-remove-session="${escapeHtml(s.sessionId)}">Remove</button>
+                    <a class="open-pill" href="/preview/${encodeURIComponent(s.sessionId)}">Open &rarr;</a>
+                  </div>
+                </div>`,
             )
             .join("")}</div>`;
 
@@ -109,7 +112,14 @@ export async function getIndex(
     .badge[data-state="live"] { background: #ecfdf5; color: #059669; }
     .badge[data-state="stopped"], .badge[data-state="stale"] { background: #fffbeb; color: #d97706; }
     .badge[data-state="error"] { background: #fef2f2; color: #dc2626; }
-    .open-pill { flex-shrink: 0; padding: 6px 12px; border-radius: 9999px; background: #111827; color: #ffffff; font-size: 12px; font-weight: 500; }
+    .open-pill { flex-shrink: 0; padding: 6px 12px; border-radius: 9999px; background: #111827; color: #ffffff; font-size: 12px; font-weight: 500; text-decoration: none; }
+    .card-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .remove-pill { padding: 6px 12px; border-radius: 9999px; background: #ffffff; color: #dc2626; border: 1px solid rgba(220, 38, 38, 0.22); font-size: 12px; font-weight: 500; cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease; }
+    .remove-pill:hover { background: #fef2f2; border-color: rgba(220, 38, 38, 0.4); }
+    .remove-pill:disabled { opacity: 0.5; cursor: not-allowed; }
+    .section-bar { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px 2px; }
+    .clear-btn { background: transparent; border: 0; color: #6b7280; font-size: 12px; font-weight: 500; cursor: pointer; padding: 2px 6px; border-radius: 9999px; }
+    .clear-btn:hover { color: #dc2626; background: #fef2f2; }
     .empty { background: #ffffff; border: 1px solid rgba(17, 24, 39, 0.08); border-radius: 16px; padding: 24px; box-shadow: 0 2px 8px rgba(17, 24, 39, 0.03); }
     .empty-title { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
     .empty-desc { margin: 0 0 16px; font-size: 13px; color: #6b7280; line-height: 1.5; }
@@ -132,10 +142,65 @@ export async function getIndex(
       </div>
     </header>
     <section>
-      <div class="section-title">Sessions (${sessions.length})</div>
-      ${listHtml}
+      <div class="section-bar">
+        <div class="section-title" id="sessions-heading" style="margin: 0;">Sessions (${sessions.length})</div>
+        ${sessions.length > 0 ? '<button type="button" id="clear-all-btn" class="clear-btn">Clear All</button>' : ""}
+      </div>
+      <div id="sessions-container">
+        ${listHtml}
+      </div>
     </section>
   </main>
+  <script>
+    (function () {
+      function updateCount() {
+        var cards = document.querySelectorAll(".session-card");
+        var heading = document.getElementById("sessions-heading");
+        if (heading) heading.textContent = "Sessions (" + cards.length + ")";
+        if (cards.length === 0) {
+          location.reload();
+        }
+      }
+
+      document.addEventListener("click", function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest("[data-remove-session]") : null;
+        if (!btn) return;
+        var id = btn.getAttribute("data-remove-session");
+        if (!id) return;
+        btn.disabled = true;
+        btn.textContent = "Removing...";
+        fetch("/api/sessions/" + encodeURIComponent(id), { method: "DELETE" })
+          .then(function (res) {
+            if (!res.ok) throw new Error("Failed");
+            var card = btn.closest(".session-card");
+            if (card) card.remove();
+            updateCount();
+          })
+          .catch(function () {
+            btn.disabled = false;
+            btn.textContent = "Remove";
+          });
+      });
+
+      var clearBtn = document.getElementById("clear-all-btn");
+      if (clearBtn) {
+        clearBtn.addEventListener("click", function () {
+          var cards = Array.prototype.slice.call(document.querySelectorAll(".session-card"));
+          if (cards.length === 0) return;
+          clearBtn.disabled = true;
+          clearBtn.textContent = "Clearing...";
+          Promise.all(
+            cards.map(function (card) {
+              var id = card.getAttribute("data-session-id");
+              return fetch("/api/sessions/" + encodeURIComponent(id), { method: "DELETE" });
+            })
+          ).then(function () {
+            location.reload();
+          });
+        });
+      }
+    })();
+  </script>
 </body>
 </html>`);
   } catch (err) {
@@ -300,6 +365,31 @@ export async function stopSession(
           status: stopped.status,
         },
         "Session stopped",
+      ),
+    );
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function deleteSession(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const idParsed = sessionIdSchema.safeParse(req.params.id);
+  if (!idParsed.success) {
+    next(new ApiError(400, "Invalid session ID"));
+    return;
+  }
+
+  try {
+    await sessionManager.deleteSession(idParsed.data);
+    res.status(200).json(
+      new ApiResponse(
+        200,
+        { sessionId: idParsed.data },
+        "Session removed",
       ),
     );
   } catch (err) {

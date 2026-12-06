@@ -7,6 +7,7 @@ import { requireSessionToken } from "./middlewares/auth/capabilityAuth.middlewar
 import { errorHandler } from "./middlewares/error/errorHandler.middleware.js";
 import {
   createSession,
+  deleteSession,
   getHealth,
   getIndex,
   getSessionStatus,
@@ -49,6 +50,7 @@ export function createEngineApp() {
   app.get(endpoints.system.health, getHealth);
   app.post(endpoints.session.create, createSession);
   app.get(endpoints.session.get, getSessionStatus);
+  app.delete(endpoints.session.delete, deleteSession);
   app.post(endpoints.session.snapshot, requireSessionToken, submitRevision);
   app.post(endpoints.session.update, requireSessionToken, submitRevision);
   app.post(endpoints.session.assets, requireSessionToken, uploadAsset);

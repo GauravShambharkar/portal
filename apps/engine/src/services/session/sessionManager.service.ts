@@ -199,6 +199,17 @@ class SessionManagerService {
 
     return session;
   }
+
+  public async deleteSession(sessionId: string): Promise<void> {
+    const session = await this.getSession(sessionId);
+    wsHub.broadcast(sessionId, {
+      protocolVersion: PROTOCOL_VERSION,
+      type: "preview.stop",
+      sessionId,
+      revision: session.revision,
+    });
+    await this.store.deleteSession(sessionId);
+  }
 }
 
 export const sessionManager = new SessionManagerService();

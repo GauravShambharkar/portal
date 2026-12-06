@@ -21,6 +21,7 @@ export interface SessionStore {
   saveSession(record: SessionRecord): Promise<void>;
   getSession(sessionId: string): Promise<SessionRecord | null>;
   listSessions(): Promise<SessionRecord[]>;
+  deleteSession(sessionId: string): Promise<void>;
   savePreviewOutput(
     sessionId: string,
     files: { html: string; css: string; runtimeJs: string },
@@ -52,6 +53,11 @@ export class LocalSessionStore implements SessionStore {
 
   public async listSessions(): Promise<SessionRecord[]> {
     return Array.from(this.sessions.values());
+  }
+
+  public async deleteSession(sessionId: string): Promise<void> {
+    this.sessions.delete(sessionId);
+    await this.storage.cleanupSession(sessionId);
   }
 
   public async savePreviewOutput(
@@ -162,6 +168,15 @@ export class UpstashSessionStore implements SessionStore {
     return results.filter((r): r is SessionRecord => r !== null);
   }
 
+  public async deleteSession(sessionId: string): Promise<void> {
+    assertSafeId(sessionId, "sessionId");
+    await Promise.all([
+      this.command(["DEL", `portal:session:${sessionId}`]),
+      this.command(["DEL", `portal:preview:${sessionId}`]),
+      this.command(["ZREM", "portal:sessions", sessionId]),
+    ]);
+  }
+
   public async savePreviewOutput(
     sessionId: string,
     files: { html: string; css: string; runtimeJs: string },
@@ -258,6 +273,20 @@ export class IoRedisSessionStore implements SessionStore {
     if (!ids || ids.length === 0) return [];
     const results = await Promise.all(ids.map((id) => this.getSession(id)));
     return results.filter((r): r is SessionRecord => r !== null);
+  }
+
+  public async deleteSession(sessionId: string): Promise<void> {
+    assertSafeId(sessionId, "sessionId");
+    const assetKeys = await this.client.keys(`portal:asset:${sessionId}:*`);
+    const keysToDelete = [
+      `portal:session:${sessionId}`,
+      `portal:preview:${sessionId}`,
+      ...assetKeys,
+    ];
+    await Promise.all([
+      this.client.del(...keysToDelete),
+      this.client.zrem("portal:sessions", sessionId),
+    ]);
   }
 
   public async savePreviewOutput(
