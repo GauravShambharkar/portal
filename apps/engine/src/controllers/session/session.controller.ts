@@ -78,7 +78,7 @@ export function getIndex(req: Request, res: Response): void {
     <div class="card">
       <div class="card-title">Private Figma-to-Browser Live Previews</div>
       <p class="card-desc">
-        Each Figma user receives a private workspace URL (<code>/${"{userId}"}/preview/...</code>) so your designs are isolated from other visitors.
+        You will receive a private workspace URL (<code>/${"{userId}"}/preview/...</code>).
         In <strong>Figma Desktop</strong>, open <strong>Plugins &rarr; Development &rarr; Import plugin from manifest...</strong> and select <code>apps/plugin/manifest.json</code> (or search <strong>Portal</strong> in Figma Plugins).
       </p>
       <div class="steps">
