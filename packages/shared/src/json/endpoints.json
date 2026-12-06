@@ -12,7 +12,8 @@
     "stop": "/api/sessions/:id/stop"
   },
   "preview": {
-    "page": "/preview/:id",
+    "userIndex": "/:userId",
+    "page": "/:userId/preview/:id",
     "asset": "/assets/:sessionId/:assetId"
   },
   "realtime": {

@@ -36,6 +36,7 @@ export interface ProtocolMessage<TPayload = unknown> {
 }
 
 export interface CreateSessionRequest {
+  userId?: string;
   rootId: string;
   rootName: string;
   sourceType?: "figma";
@@ -43,8 +44,10 @@ export interface CreateSessionRequest {
 }
 
 export interface CreateSessionResponse {
+  userId: string;
   sessionId: string;
   previewUrl: string;
+  dashboardUrl: string;
   wsUrl: string;
   capabilityToken: string;
   revision: number;

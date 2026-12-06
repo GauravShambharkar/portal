@@ -43,6 +43,7 @@ let currentSelection: {
 } | null = null;
 let activeSession: ActiveSession | null = null;
 let engineConnected = false;
+let portalUserId: string | undefined;
 
 function setSyncStatus(text: string) {
   if (syncStatusEl) syncStatusEl.textContent = text;
@@ -117,6 +118,7 @@ async function startPreviewFlow() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        userId: portalUserId,
         rootId: currentSelection.rootId,
         rootName: currentSelection.rootName ?? "Untitled Frame",
       }),
@@ -300,6 +302,11 @@ retryBtn?.addEventListener("click", () => {
 window.onmessage = (event: MessageEvent) => {
   const msg = event.data?.pluginMessage;
   if (!msg) return;
+
+  if (msg.type === "user.ready" && typeof msg.userId === "string") {
+    portalUserId = msg.userId;
+    return;
+  }
 
   if (msg.type === "selection.changed" && selectionEl) {
     currentSelection = msg.selection;

@@ -6,6 +6,7 @@ import { SessionStorageService, assertSafeId } from "@repo/asset-manager";
 import { envConfig } from "../../config/env.config.js";
 
 export interface SessionRecord {
+  userId: string;
   sessionId: string;
   rootId: string;
   rootName: string;
@@ -20,8 +21,8 @@ export interface SessionRecord {
 export interface SessionStore {
   saveSession(record: SessionRecord): Promise<void>;
   getSession(sessionId: string): Promise<SessionRecord | null>;
-  listSessions(): Promise<SessionRecord[]>;
-  deleteSession(sessionId: string): Promise<void>;
+  listSessions(userId: string): Promise<SessionRecord[]>;
+  deleteSession(sessionId: string, userId?: string): Promise<void>;
   savePreviewOutput(
     sessionId: string,
     files: { html: string; css: string; runtimeJs: string },
@@ -51,11 +52,13 @@ export class LocalSessionStore implements SessionStore {
     return this.sessions.get(sessionId) ?? null;
   }
 
-  public async listSessions(): Promise<SessionRecord[]> {
-    return Array.from(this.sessions.values());
+  public async listSessions(userId: string): Promise<SessionRecord[]> {
+    return Array.from(this.sessions.values()).filter(
+      (s) => s.userId === userId,
+    );
   }
 
-  public async deleteSession(sessionId: string): Promise<void> {
+  public async deleteSession(sessionId: string, _userId?: string): Promise<void> {
     this.sessions.delete(sessionId);
     await this.storage.cleanupSession(sessionId);
   }
@@ -129,6 +132,7 @@ export class UpstashSessionStore implements SessionStore {
   }
 
   public async saveSession(record: SessionRecord): Promise<void> {
+    assertSafeId(record.userId, "userId");
     assertSafeId(record.sessionId, "sessionId");
     const key = `portal:session:${record.sessionId}`;
     await this.command([
@@ -140,7 +144,7 @@ export class UpstashSessionStore implements SessionStore {
     ]);
     await this.command([
       "ZADD",
-      "portal:sessions",
+      `portal:user_sessions:${record.userId}`,
       Date.now(),
       record.sessionId,
     ]);
@@ -156,10 +160,11 @@ export class UpstashSessionStore implements SessionStore {
     return JSON.parse(raw) as SessionRecord;
   }
 
-  public async listSessions(): Promise<SessionRecord[]> {
+  public async listSessions(userId: string): Promise<SessionRecord[]> {
+    assertSafeId(userId, "userId");
     const ids = await this.command<string[]>([
       "ZREVRANGE",
-      "portal:sessions",
+      `portal:user_sessions:${userId}`,
       0,
       24,
     ]);
@@ -168,13 +173,19 @@ export class UpstashSessionStore implements SessionStore {
     return results.filter((r): r is SessionRecord => r !== null);
   }
 
-  public async deleteSession(sessionId: string): Promise<void> {
+  public async deleteSession(sessionId: string, userId?: string): Promise<void> {
     assertSafeId(sessionId, "sessionId");
-    await Promise.all([
+    const tasks: Promise<unknown>[] = [
       this.command(["DEL", `portal:session:${sessionId}`]),
       this.command(["DEL", `portal:preview:${sessionId}`]),
-      this.command(["ZREM", "portal:sessions", sessionId]),
-    ]);
+    ];
+    if (userId) {
+      assertSafeId(userId, "userId");
+      tasks.push(
+        this.command(["ZREM", `portal:user_sessions:${userId}`, sessionId]),
+      );
+    }
+    await Promise.all(tasks);
   }
 
   public async savePreviewOutput(
@@ -251,6 +262,7 @@ export class IoRedisSessionStore implements SessionStore {
   }
 
   public async saveSession(record: SessionRecord): Promise<void> {
+    assertSafeId(record.userId, "userId");
     assertSafeId(record.sessionId, "sessionId");
     await this.client.set(
       `portal:session:${record.sessionId}`,
@@ -258,7 +270,11 @@ export class IoRedisSessionStore implements SessionStore {
       "EX",
       SESSION_TTL_SECONDS,
     );
-    await this.client.zadd("portal:sessions", Date.now(), record.sessionId);
+    await this.client.zadd(
+      `portal:user_sessions:${record.userId}`,
+      Date.now(),
+      record.sessionId,
+    );
   }
 
   public async getSession(sessionId: string): Promise<SessionRecord | null> {
@@ -268,14 +284,19 @@ export class IoRedisSessionStore implements SessionStore {
     return JSON.parse(raw) as SessionRecord;
   }
 
-  public async listSessions(): Promise<SessionRecord[]> {
-    const ids = await this.client.zrevrange("portal:sessions", 0, 24);
+  public async listSessions(userId: string): Promise<SessionRecord[]> {
+    assertSafeId(userId, "userId");
+    const ids = await this.client.zrevrange(
+      `portal:user_sessions:${userId}`,
+      0,
+      24,
+    );
     if (!ids || ids.length === 0) return [];
     const results = await Promise.all(ids.map((id) => this.getSession(id)));
     return results.filter((r): r is SessionRecord => r !== null);
   }
 
-  public async deleteSession(sessionId: string): Promise<void> {
+  public async deleteSession(sessionId: string, userId?: string): Promise<void> {
     assertSafeId(sessionId, "sessionId");
     const assetKeys = await this.client.keys(`portal:asset:${sessionId}:*`);
     const keysToDelete = [
@@ -283,10 +304,14 @@ export class IoRedisSessionStore implements SessionStore {
       `portal:preview:${sessionId}`,
       ...assetKeys,
     ];
-    await Promise.all([
-      this.client.del(...keysToDelete),
-      this.client.zrem("portal:sessions", sessionId),
-    ]);
+    const tasks: Promise<unknown>[] = [this.client.del(...keysToDelete)];
+    if (userId) {
+      assertSafeId(userId, "userId");
+      tasks.push(
+        this.client.zrem(`portal:user_sessions:${userId}`, sessionId),
+      );
+    }
+    await Promise.all(tasks);
   }
 
   public async savePreviewOutput(

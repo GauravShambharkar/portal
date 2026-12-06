@@ -8,6 +8,19 @@ let isExtracting = false;
 let pendingReextract = false;
 let documentChangeRegistered = false;
 
+async function getOrCreatePortalUserId(): Promise<string> {
+  const existing = await figma.clientStorage.getAsync("portalUserId");
+  if (typeof existing === "string" && /^u-[a-zA-Z0-9_-]{6,}$/.test(existing)) {
+    return existing;
+  }
+  const randomPart =
+    Math.random().toString(36).slice(2, 8) +
+    Math.random().toString(36).slice(2, 8);
+  const created = `u-${randomPart}`;
+  await figma.clientStorage.setAsync("portalUserId", created);
+  return created;
+}
+
 function readSelectionSummary() {
   const selection = figma.currentPage.selection;
   if (selection.length === 0) {
@@ -135,6 +148,11 @@ figma.on("selectionchange", () => {
 
 figma.ui.onmessage = async (msg: { type: string; rootId?: string }) => {
   if (msg.type === "plugin.init") {
+    const userId = await getOrCreatePortalUserId();
+    figma.ui.postMessage({
+      type: "user.ready",
+      userId,
+    });
     figma.ui.postMessage({
       type: "selection.changed",
       selection: readSelectionSummary(),

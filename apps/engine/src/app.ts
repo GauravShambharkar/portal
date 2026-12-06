@@ -11,6 +11,7 @@ import {
   getHealth,
   getIndex,
   getSessionStatus,
+  getUserIndex,
   serveAsset,
   servePreview,
   stopSession,
@@ -61,8 +62,9 @@ export function createEngineApp() {
   app.post(endpoints.session.update, requireSessionToken, submitRevision);
   app.post(endpoints.session.assets, requireSessionToken, uploadAsset);
   app.post(endpoints.session.stop, requireSessionToken, stopSession);
-  app.get(endpoints.preview.page, servePreview);
   app.get(endpoints.preview.asset, serveAsset);
+  app.get(endpoints.preview.page, servePreview);
+  app.get(endpoints.preview.userIndex, getUserIndex);
 
   app.use(errorHandler);
 

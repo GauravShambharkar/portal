@@ -33,13 +33,24 @@ describe("Portal Engine API", () => {
     const createRes = await fetch(`${baseUrl}/api/sessions`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ rootId: "12:34", rootName: "Hero Section" }),
+      body: JSON.stringify({
+        userId: "u-testuser1",
+        rootId: "12:34",
+        rootName: "Hero Section",
+      }),
     });
     expect(createRes.status).toBe(201);
     const created = (await createRes.json()) as {
-      data: { sessionId: string; capabilityToken: string };
+      data: {
+        userId: string;
+        sessionId: string;
+        previewUrl: string;
+        capabilityToken: string;
+      };
     };
-    const { sessionId, capabilityToken } = created.data;
+    const { userId, sessionId, capabilityToken } = created.data;
+    expect(userId).toBe("u-testuser1");
+    expect(created.data.previewUrl).toContain(`/${userId}/preview/${sessionId}`);
 
     // Unauthorized snapshot must fail
     const unauthRes = await fetch(`${baseUrl}/api/sessions/${sessionId}/snapshot`, {
@@ -85,12 +96,18 @@ describe("Portal Engine API", () => {
     });
     expect(staleRes.status).toBe(409);
 
-    // Preview HTML must be served
-    const previewRes = await fetch(`${baseUrl}/preview/${sessionId}`);
+    // Preview HTML must be served at /:userId/preview/:id
+    const previewRes = await fetch(`${baseUrl}/${userId}/preview/${sessionId}`);
     expect(previewRes.status).toBe(200);
     const html = await previewRes.text();
     expect(html).toContain("Portal Live");
     expect(html).toContain("1440");
+
+    // Another userId must not access this session
+    const otherUserRes = await fetch(
+      `${baseUrl}/u-otheruser/preview/${sessionId}`,
+    );
+    expect(otherUserRes.status).toBe(404);
 
     // Asset upload and retrieval must succeed
     const pngBase64 =

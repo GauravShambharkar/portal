@@ -21,11 +21,14 @@ class SessionManagerService {
   public async createSession(
     input: CreateSessionRequest,
   ): Promise<SessionRecord> {
+    const userId =
+      input.userId ?? `u-${crypto.randomBytes(6).toString("hex")}`;
     const sessionId = `session-${crypto.randomUUID().slice(0, 8)}`;
     const capabilityToken = crypto.randomBytes(24).toString("hex");
     const now = new Date().toISOString();
 
     const record: SessionRecord = {
+      userId,
       sessionId,
       rootId: input.rootId,
       rootName: input.rootName,
@@ -49,8 +52,8 @@ class SessionManagerService {
     return session;
   }
 
-  public async listSessions(): Promise<SessionRecord[]> {
-    return this.store.listSessions();
+  public async listSessions(userId: string): Promise<SessionRecord[]> {
+    return this.store.listSessions(userId);
   }
 
   public async verifyCapabilityToken(
@@ -65,8 +68,14 @@ class SessionManagerService {
     return crypto.timingSafeEqual(expected, actual);
   }
 
-  public async getPreviewHtml(sessionId: string): Promise<string> {
-    await this.getSession(sessionId);
+  public async getPreviewHtml(
+    sessionId: string,
+    expectedUserId?: string,
+  ): Promise<string> {
+    const session = await this.getSession(sessionId);
+    if (expectedUserId && session.userId !== expectedUserId) {
+      throw new ApiError(404, `Session not found: ${sessionId}`);
+    }
     const html = await this.store.getPreviewHtml(sessionId);
     if (!html) {
       throw new ApiError(404, "Preview output not found for session");
@@ -208,7 +217,7 @@ class SessionManagerService {
       sessionId,
       revision: session.revision,
     });
-    await this.store.deleteSession(sessionId);
+    await this.store.deleteSession(sessionId, session.userId);
   }
 }
 

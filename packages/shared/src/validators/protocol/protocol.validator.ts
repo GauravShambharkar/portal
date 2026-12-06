@@ -7,6 +7,21 @@ export const sessionIdSchema = z
   .max(64)
   .regex(/^[a-zA-Z0-9_-]+$/, "Session ID must be alphanumeric with _ or -");
 
+export const userIdSchema = z
+  .string()
+  .min(3)
+  .max(64)
+  .regex(/^[a-zA-Z0-9_-]+$/, "User ID must be alphanumeric with _ or -")
+  .refine(
+    (val) =>
+      val !== "api" &&
+      val !== "health" &&
+      val !== "assets" &&
+      val !== "preview" &&
+      val !== "ws",
+    "Reserved user ID",
+  );
+
 export const protocolMessageTypeSchema = z.enum([
   "connection.hello",
   "connection.ready",
@@ -37,6 +52,7 @@ export const protocolMessageSchema = z.object({
 });
 
 export const createSessionSchema = z.object({
+  userId: userIdSchema.optional(),
   rootId: z.string().min(1).max(128),
   rootName: z.string().min(1).max(256),
   sourceType: z.literal("figma").optional().default("figma"),
