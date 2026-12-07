@@ -1,10 +1,7 @@
 import "@ui-sdk/web/button";
 import { parseFigmaExtractionToIr, type RawFigmaNode } from "@repo/figma-parser";
 
-const LOCAL_ENGINE_URLS = [
-  "http://localhost:4173",
-  "http://127.0.0.1:4173",
-];
+const LOCAL_ENGINE_URLS = ["http://localhost:4173"];
 const CLOUD_ENGINE_URL = "https://liveportalui.vercel.app";
 let ENGINE_URL = CLOUD_ENGINE_URL;
 
