@@ -10,7 +10,7 @@ export const sessionIdSchema = z
 export const userIdSchema = z
   .string()
   .min(3)
-  .max(64)
+  .max(128)
   .regex(/^[a-zA-Z0-9_-]+$/, "User ID must be alphanumeric with _ or -")
   .refine(
     (val) =>

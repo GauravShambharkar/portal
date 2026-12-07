@@ -22,7 +22,7 @@ class SessionManagerService {
     input: CreateSessionRequest,
   ): Promise<SessionRecord> {
     const userId =
-      input.userId ?? `u-${crypto.randomBytes(6).toString("hex")}`;
+      input.userId ?? `u-${crypto.randomBytes(32).toString("hex")}`;
     const sessionId = `session-${crypto.randomUUID().slice(0, 8)}`;
     const capabilityToken = crypto.randomBytes(24).toString("hex");
     const now = new Date().toISOString();

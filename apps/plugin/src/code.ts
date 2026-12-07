@@ -8,15 +8,37 @@ let isExtracting = false;
 let pendingReextract = false;
 let documentChangeRegistered = false;
 
+function generateHexHash(byteLength: number): string {
+  const bytes = new Uint8Array(byteLength);
+  const cryptoObj =
+    typeof globalThis !== "undefined"
+      ? (globalThis as { crypto?: { getRandomValues?: (arr: Uint8Array) => Uint8Array } }).crypto
+      : undefined;
+
+  if (cryptoObj && typeof cryptoObj.getRandomValues === "function") {
+    cryptoObj.getRandomValues(bytes);
+  } else {
+    let seed = Date.now() ^ 0x9e3779b9;
+    for (let i = 0; i < byteLength; i++) {
+      seed ^= Math.floor(Math.random() * 0xffffffff);
+      seed = Math.imul(seed ^ (seed >>> 16), 0x85ebca6b);
+      bytes[i] = (seed >>> ((i % 4) * 8)) & 0xff;
+    }
+  }
+
+  let hex = "";
+  for (let i = 0; i < bytes.length; i++) {
+    hex += bytes[i].toString(16).padStart(2, "0");
+  }
+  return hex;
+}
+
 async function getOrCreatePortalUserId(): Promise<string> {
   const existing = await figma.clientStorage.getAsync("portalUserId");
-  if (typeof existing === "string" && /^u-[a-zA-Z0-9_-]{6,}$/.test(existing)) {
+  if (typeof existing === "string" && /^u-[a-f0-9]{32,}$/.test(existing)) {
     return existing;
   }
-  const randomPart =
-    Math.random().toString(36).slice(2, 8) +
-    Math.random().toString(36).slice(2, 8);
-  const created = `u-${randomPart}`;
+  const created = `u-${generateHexHash(32)}`;
   await figma.clientStorage.setAsync("portalUserId", created);
   return created;
 }
