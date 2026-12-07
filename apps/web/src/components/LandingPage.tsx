@@ -12,13 +12,31 @@ import {
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 
 interface LandingPageProps {
-  displayHost: string;
+  liveUrl: string | null;
 }
 
-export function LandingPage({ displayHost }: LandingPageProps) {
-  const handleCopyManifest = async () => {
+export function LandingPage({ liveUrl }: LandingPageProps) {
+  const handleDownloadManifest = async () => {
+    const res = await fetch("/manifest.json");
+    if (!res.ok) {
+      throw new Error("Failed to download manifest.json");
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "manifest.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    await new Promise((resolve) => setTimeout(resolve, 900));
+  };
+
+  const handleCopyLiveUrl = async () => {
+    if (!liveUrl) return;
     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText("apps/plugin/manifest.json");
+      await navigator.clipboard.writeText(liveUrl);
     }
     await new Promise((resolve) => setTimeout(resolve, 1200));
   };
@@ -54,7 +72,6 @@ export function LandingPage({ displayHost }: LandingPageProps) {
 
         <div className="nav-right">
           <span className="pill-status">
-            <span className="pill-dot" />
             <span>Live Engine</span>
           </span>
           <Popover>
@@ -88,11 +105,11 @@ export function LandingPage({ displayHost }: LandingPageProps) {
           <div className="hero-actions">
             <Button
               className="btn-primary"
-              pendingAnnouncement="Copied manifest path"
-              onClick={handleCopyManifest}
+              pendingAnnouncement="Downloading manifest.json"
+              onClick={handleDownloadManifest}
             >
-              <span data-show="idle">Copy manifest path</span>
-              <span data-show="pending">Copied</span>
+              <span data-show="idle">Download manifest.json</span>
+              <span data-show="pending">Downloaded</span>
               <svg
                 width="14"
                 height="14"
@@ -104,26 +121,54 @@ export function LandingPage({ displayHost }: LandingPageProps) {
                 strokeLinejoin="round"
                 aria-hidden="true"
               >
-                <rect
-                  x="5"
-                  y="5"
-                  width="8.5"
-                  height="8.5"
-                  rx="2"
-                  vectorEffect="non-scaling-stroke"
-                />
+                <path d="M8 2.5v7.5" vectorEffect="non-scaling-stroke" />
+                <path d="M5 7.5 8 10.5l3-3" vectorEffect="non-scaling-stroke" />
                 <path
-                  d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2H3.5A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"
+                  d="M3 12.5h10"
                   vectorEffect="non-scaling-stroke"
                 />
               </svg>
             </Button>
-            <span className="host-tag">{displayHost}</span>
+
+            {liveUrl ? (
+              <Button
+                className="host-copy-btn"
+                pendingAnnouncement="Copied live URL"
+                onClick={handleCopyLiveUrl}
+              >
+                <span data-show="idle">{liveUrl}</span>
+                <span data-show="pending">Copied URL</span>
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect
+                    x="5"
+                    y="5"
+                    width="8.5"
+                    height="8.5"
+                    rx="2"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                  <path
+                    d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2H3.5A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+              </Button>
+            ) : null}
           </div>
         </div>
 
         <div className="workbench">
-          <Tabs defaultValue="setup">
+          <Tabs className="workbench-tabs" defaultValue="setup">
             <TabsList className="tab-list" aria-label="Portal guide">
               <TabsTab value="setup" className="tab-btn">
                 Figma Setup
@@ -144,7 +189,7 @@ export function LandingPage({ displayHost }: LandingPageProps) {
                       Plugins &rarr; Development &rarr; Import plugin from
                       manifest...
                     </strong>{" "}
-                    and pick <code>apps/plugin/manifest.json</code>.
+                    and pick the downloaded <code>manifest.json</code>.
                   </div>
                 </div>
               </div>

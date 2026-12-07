@@ -53,24 +53,47 @@
 }
 
 .pill-status {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 11px;
+  padding: 5px 12px;
   border-radius: 9999px;
-  background: var(--surface);
+  background: linear-gradient(180deg, #262629 0%, #111827 100%);
   border: 1px solid transparent;
-  box-shadow: var(--ring);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.1),
+    0px 0px 0px 1px oklch(0 0 0 / 0.14),
+    0px 2px 4px -1px oklch(0 0 0 / 0.18);
   font-size: 12px;
   font-weight: 500;
-  color: #059669;
+  color: #f9fafb;
 }
 
-.pill-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background: #10b981;
+.pill-status::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    oklch(1 0 0 / 0.16) 50%,
+    transparent 80%
+  );
+  transform: translateX(-120%);
+  animation: pill-shimmer 3s var(--ease-out) infinite;
+  pointer-events: none;
+}
+
+@keyframes pill-shimmer {
+  0% {
+    transform: translateX(-120%);
+  }
+  55%,
+  100% {
+    transform: translateX(120%);
+  }
 }
 
 .btn-ghost {
@@ -246,10 +269,42 @@
   display: none;
 }
 
-.host-tag {
+.host-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--ink-secondary);
+  border: 1px solid transparent;
+  box-shadow: var(--ring);
+  font-family: inherit;
   font-size: 12px;
-  color: var(--ink-muted);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    color 140ms ease,
+    box-shadow 140ms var(--ease-out),
+    transform 140ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .host-copy-btn:hover {
+    color: var(--ink);
+    box-shadow: var(--ring-hover);
+  }
+}
+
+.host-copy-btn:active {
+  transform: scale(0.97);
+}
+
+.host-copy-btn:not([data-pending]) [data-show="pending"],
+.host-copy-btn[data-pending] [data-show="idle"] {
+  display: none;
 }
 
 .workbench {
@@ -261,6 +316,13 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.workbench-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-block: 6px;
 }
 
 .tab-list {
@@ -772,9 +834,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .pill-status::after {
+    animation: none;
+    display: none;
+  }
+
   .popover-panel,
   .btn-ghost,
   .btn-primary,
+  .host-copy-btn,
   .tab-btn,
   .session-card,
   .btn-danger,
@@ -789,6 +857,7 @@
 
   .btn-ghost:active,
   .btn-primary:active,
+  .host-copy-btn:active,
   .tab-btn:active,
   .session-card:hover,
   .btn-danger:active,
