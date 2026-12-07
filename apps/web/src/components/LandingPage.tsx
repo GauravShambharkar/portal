@@ -51,7 +51,8 @@ export function LandingPage({ liveUrl }: LandingPageProps) {
   };
 
   return (
-    <div className="page">
+    <div className="landing-shell">
+      <div className="page">
       <nav className="nav" aria-label="Primary">
         <Link className="brand" href="/">
           <span className="brand-mark" aria-hidden="true">
@@ -442,6 +443,7 @@ export function LandingPage({ liveUrl }: LandingPageProps) {
           Download manifest.json
         </button>
       </footer>
+      </div>
     </div>
   );
 }

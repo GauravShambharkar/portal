@@ -1,3 +1,78 @@
+.landing-shell {
+  min-height: 100vh;
+  background-color: #0b1424;
+  background-image:
+    radial-gradient(ellipse 80% 45% at 50% 0%, rgba(29, 58, 138, 0.55), transparent 70%),
+    radial-gradient(ellipse 65% 40% at 85% 45%, rgba(29, 58, 138, 0.35), transparent 70%),
+    linear-gradient(180deg, #0b1424 0%, #102046 38%, #1d3a8a 72%, #0b1424 100%);
+  color: #ffffff;
+}
+
+.landing-shell .brand {
+  color: #ffffff;
+}
+
+.landing-shell .btn-ghost {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .landing-shell .btn-ghost:hover {
+    background: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.24);
+  }
+}
+
+.landing-shell .hero-eyebrow {
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.landing-shell .eyebrow-rule {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.landing-shell .hero-centered h1,
+.landing-shell .section-heading {
+  color: #ffffff;
+}
+
+.landing-shell .hero-centered p {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.landing-shell .btn-primary {
+  background: #ffffff;
+  color: #0b1424;
+}
+
+.landing-shell .host-copy-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .landing-shell .host-copy-btn:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.24);
+  }
+}
+
+.landing-shell .site-footer {
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.landing-shell .footer-note {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.landing-shell .footer-action {
+  color: #ffffff;
+}
+
 .page {
   max-width: 960px;
   margin: 0 auto;
@@ -268,7 +343,9 @@
   width: 100%;
   overflow: hidden;
   border-radius: 12px;
-  background: #0b1424;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(11, 20, 36, 0.75);
+  backdrop-filter: blur(12px);
   padding: 28px 20px;
   display: flex;
   justify-content: center;

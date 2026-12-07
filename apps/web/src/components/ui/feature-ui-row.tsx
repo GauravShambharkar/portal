@@ -276,18 +276,18 @@ export function FeatureUIRow({
       )}
     >
       <div className={cn("max-w-[440px]", reverse && "md:order-2")}>
-        <p className="flex items-center gap-2 text-[14px] text-black/60">
-          <span className="h-px w-5 bg-black/40" />
+        <p className="flex items-center gap-2 text-[14px] text-white/70">
+          <span className="h-px w-5 bg-white/40" />
           {eyebrow}
         </p>
-        <h3 className="mt-6 font-sans text-[clamp(26px,2.8vw,36px)] font-semibold leading-[1.12] tracking-[-0.03em] text-[#0b1424]">
+        <h3 className="mt-6 font-sans text-[clamp(26px,2.8vw,36px)] font-semibold leading-[1.12] tracking-[-0.03em] text-white">
           {title}
         </h3>
-        <p className="mt-4 text-[16px] leading-relaxed text-black/65">{body}</p>
+        <p className="mt-4 text-[16px] leading-relaxed text-white/70">{body}</p>
         {cta && (
           <a
             href={cta.href}
-            className="mt-7 inline-flex items-center gap-1 rounded-full border border-black/12 px-4 py-2 text-[14px] text-[#0b1424]"
+            className="mt-7 inline-flex items-center gap-1 rounded-full border border-white/15 px-4 py-2 text-[14px] text-white"
           >
             {cta.label}
             <ChevronRight className="size-4" strokeWidth={1.6} />
@@ -297,8 +297,8 @@ export function FeatureUIRow({
 
       <div
         className={cn(
-          "relative flex min-h-[380px] w-full items-center justify-center overflow-hidden rounded-[12px] px-5 py-12 md:h-[400px] md:w-[494px] md:px-8 md:py-0",
-          tone === "royal" ? "bg-[#1d3a8a]" : "bg-[#0b1424]",
+          "relative flex min-h-[380px] w-full items-center justify-center overflow-hidden rounded-[12px] border border-white/15 px-5 py-12 backdrop-blur-md md:h-[400px] md:w-[494px] md:px-8 md:py-0",
+          tone === "royal" ? "bg-[#1d3a8a]/55" : "bg-[#0b1424]/75",
           reverse && "md:order-1",
         )}
       >
