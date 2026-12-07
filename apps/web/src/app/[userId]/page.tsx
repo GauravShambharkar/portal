@@ -10,10 +10,15 @@ import "../portal-ui.css";
 export const dynamic = "force-dynamic";
 
 function getEngineUrl(): string {
+  const defaultEngineUrl =
+    process.env.VERCEL === "1" || process.env.NODE_ENV === "production"
+      ? "https://portal-api-ykx7.onrender.com"
+      : "http://127.0.0.1:4173";
+
   return (
     process.env.PORTAL_ENGINE_URL ||
     process.env.NEXT_PUBLIC_PORTAL_ENGINE_URL ||
-    "http://127.0.0.1:4242"
+    defaultEngineUrl
   ).replace(/\/+$/, "");
 }
 

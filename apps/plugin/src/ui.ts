@@ -2,7 +2,7 @@ import "@ui-sdk/web/button";
 import { parseFigmaExtractionToIr, type RawFigmaNode } from "@repo/figma-parser";
 
 const LOCAL_ENGINE_URLS = ["http://localhost:4173"];
-const CLOUD_ENGINE_URL = "https://liveportalui.vercel.app";
+const CLOUD_ENGINE_URL = "https://portal-api-ykx7.onrender.com";
 let ENGINE_URL = CLOUD_ENGINE_URL;
 
 interface ActiveSession {
@@ -80,7 +80,7 @@ async function checkEngineHealth() {
 
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 4000);
+      const timer = setTimeout(() => controller.abort(), 10000);
       const cloudRes = await fetch(`${CLOUD_ENGINE_URL}/health`, {
         signal: controller.signal,
       });
