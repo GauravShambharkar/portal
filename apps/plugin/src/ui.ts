@@ -1,3 +1,4 @@
+import "@ui-sdk/web/button";
 import { parseFigmaExtractionToIr, type RawFigmaNode } from "@repo/figma-parser";
 
 const LOCAL_ENGINE_URL = "http://localhost:4173";
@@ -287,16 +288,26 @@ async function handleExtractedPayload(msg: {
   }
 }
 
-startBtn?.addEventListener("click", () => {
-  void startPreviewFlow();
+const startUiBtn = document.getElementById("start-ui-btn");
+const stopUiBtn = document.getElementById("stop-ui-btn");
+const retryUiBtn = document.getElementById("retry-ui-btn");
+
+startUiBtn?.addEventListener("action", (event) => {
+  const custom = event as CustomEvent<{ waitUntil?: (p: Promise<unknown>) => void }>;
+  const p = startPreviewFlow();
+  custom.detail?.waitUntil?.(p);
 });
 
-stopBtn?.addEventListener("click", () => {
-  void stopPreviewFlow();
+stopUiBtn?.addEventListener("action", (event) => {
+  const custom = event as CustomEvent<{ waitUntil?: (p: Promise<unknown>) => void }>;
+  const p = stopPreviewFlow();
+  custom.detail?.waitUntil?.(p);
 });
 
-retryBtn?.addEventListener("click", () => {
-  void checkEngineHealth();
+retryUiBtn?.addEventListener("action", (event) => {
+  const custom = event as CustomEvent<{ waitUntil?: (p: Promise<unknown>) => void }>;
+  const p = checkEngineHealth();
+  custom.detail?.waitUntil?.(p);
 });
 
 window.onmessage = (event: MessageEvent) => {

@@ -45,21 +45,28 @@ export function getIndex(req: Request, res: Response): void {
   <title>Portal — Figma Live Preview</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #fafafa; color: #111827; min-height: 100vh; padding: 48px 20px; }
+    :root {
+      --shadow-border:
+        0px 0px 0px 1px oklch(0 0 0 / 0.06),
+        0px 1px 2px -1px oklch(0 0 0 / 0.06),
+        0px 2px 4px 0px oklch(0 0 0 / 0.04);
+    }
+    body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #fafafa; color: #111827; min-height: 100vh; padding: 48px 20px; -webkit-font-smoothing: antialiased; }
     .container { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
     .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .brand { display: flex; flex-direction: column; gap: 2px; }
     h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
     .sub { margin: 0; font-size: 13px; color: #6b7280; }
-    .engine-pill { display: inline-flex; align-items: center; gap: 7px; background: #ffffff; border: 1px solid rgba(17, 24, 39, 0.08); border-radius: 9999px; padding: 6px 12px; font-size: 12px; font-weight: 500; color: #059669; box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04); }
+    .engine-pill { display: inline-flex; align-items: center; gap: 7px; background: #ffffff; border: 1px solid transparent; box-shadow: var(--shadow-border); border-radius: 9999px; padding: 6px 12px; font-size: 12px; font-weight: 500; color: #059669; }
     .dot { width: 7px; height: 7px; border-radius: 9999px; background: #10b981; }
-    .card { background: #ffffff; border: 1px solid rgba(17, 24, 39, 0.08); border-radius: 16px; padding: 24px; box-shadow: 0 2px 8px rgba(17, 24, 39, 0.03); }
+    .card { background: #ffffff; border: 1px solid transparent; box-shadow: var(--shadow-border); border-radius: 26px; padding: 16px; }
+    .card-body { padding: 4px 4px 14px; }
     .card-title { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
-    .card-desc { margin: 0 0 16px; font-size: 13px; color: #6b7280; line-height: 1.55; }
-    .card-desc code { background: #f3f4f6; color: #111827; padding: 1px 5px; border-radius: 5px; font-size: 11px; }
+    .card-desc { margin: 0; font-size: 13px; color: #6b7280; line-height: 1.55; }
+    .card-desc code { background: #f3f4f6; color: #111827; padding: 1px 6px; border-radius: 6px; font-size: 11px; }
     .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-    .step { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: #f9fafb; font-size: 12px; color: #374151; }
-    .step-num { width: 20px; height: 20px; border-radius: 9999px; background: #111827; color: #ffffff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .step { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #f9fafb; border: 1px solid transparent; box-shadow: 0 0 0 1px oklch(0 0 0 / 0.04); font-size: 12px; color: #374151; }
+    .step-num { width: 20px; height: 20px; border-radius: 9999px; background: #111827; color: #ffffff; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
     @media (max-width: 560px) { .steps { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -76,11 +83,13 @@ export function getIndex(req: Request, res: Response): void {
       </div>
     </header>
     <div class="card">
-      <div class="card-title">Private Figma-to-Browser Live Previews</div>
-      <p class="card-desc">
-        You will receive a private workspace URL (<code>/${"{userId}"}/preview/...</code>).
-        In <strong>Figma Desktop</strong>, open <strong>Plugins &rarr; Development &rarr; Import plugin from manifest...</strong> and select <code>apps/plugin/manifest.json</code> (or search <strong>Portal</strong> in Figma Plugins).
-      </p>
+      <div class="card-body">
+        <div class="card-title">Private Figma-to-Browser Live Previews</div>
+        <p class="card-desc">
+          You will receive a private workspace URL (<code>/${"{userId}"}/preview/...</code>).
+          In <strong>Figma Desktop</strong>, open <strong>Plugins &rarr; Development &rarr; Import plugin from manifest...</strong> and select <code>apps/plugin/manifest.json</code> (or search <strong>Portal</strong> in Figma Plugins).
+        </p>
+      </div>
       <div class="steps">
         <div class="step"><span class="step-num">1</span><span>Select a Frame in Figma</span></div>
         <div class="step"><span class="step-num">2</span><span>Click <strong>Preview</strong> in Portal</span></div>
@@ -137,8 +146,18 @@ export async function getUserIndex(
                     </div>
                   </div>
                   <div class="card-actions">
-                    <button type="button" class="remove-pill" data-remove-session="${escapeHtml(s.sessionId)}">Remove</button>
-                    <a class="open-pill" href="/${encodeURIComponent(userId)}/preview/${encodeURIComponent(s.sessionId)}">Open &rarr;</a>
+                    <ui-button pending-announcement="Removing">
+                      <button type="button" class="remove-pill" data-remove-session="${escapeHtml(s.sessionId)}">
+                        <span data-show="idle">Remove</span>
+                        <span data-show="pending">Removing...</span>
+                      </button>
+                    </ui-button>
+                    <a class="open-pill" href="/${encodeURIComponent(userId)}/preview/${encodeURIComponent(s.sessionId)}">
+                      <span>Open</span>
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3.5 8h9M9 4.5 12.5 8 9 11.5" vector-effect="non-scaling-stroke" />
+                      </svg>
+                    </a>
                   </div>
                 </div>`,
             )
@@ -153,36 +172,67 @@ export async function getUserIndex(
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Portal — Workspace ${escapeHtml(userId)}</title>
+  <script type="module" src="https://ui-sdk.dev/web.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #fafafa; color: #111827; min-height: 100vh; padding: 48px 20px; }
+    :root {
+      --shadow-border:
+        0px 0px 0px 1px oklch(0 0 0 / 0.06),
+        0px 1px 2px -1px oklch(0 0 0 / 0.06),
+        0px 2px 4px 0px oklch(0 0 0 / 0.04);
+      --shadow-border-hover:
+        0px 0px 0px 1px oklch(0 0 0 / 0.08),
+        0px 2px 4px -1px oklch(0 0 0 / 0.08),
+        0px 4px 8px 0px oklch(0 0 0 / 0.06);
+    }
+    body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #fafafa; color: #111827; min-height: 100vh; padding: 48px 20px; -webkit-font-smoothing: antialiased; }
     .container { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
     .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .brand { display: flex; flex-direction: column; gap: 2px; }
     h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
     .sub { margin: 0; font-size: 13px; color: #6b7280; font-variant-numeric: tabular-nums; }
-    .engine-pill { display: inline-flex; align-items: center; gap: 7px; background: #ffffff; border: 1px solid rgba(17, 24, 39, 0.08); border-radius: 9999px; padding: 6px 12px; font-size: 12px; font-weight: 500; color: #059669; box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04); }
+    .engine-pill { display: inline-flex; align-items: center; gap: 7px; background: #ffffff; border: 1px solid transparent; box-shadow: var(--shadow-border); border-radius: 9999px; padding: 6px 12px; font-size: 12px; font-weight: 500; color: #059669; }
     .dot { width: 7px; height: 7px; border-radius: 9999px; background: #10b981; }
     .section-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #6b7280; margin: 0; }
     .session-list { display: flex; flex-direction: column; gap: 8px; }
-    .session-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; background: #ffffff; border: 1px solid rgba(17, 24, 39, 0.08); border-radius: 14px; color: inherit; box-shadow: 0 1px 3px rgba(17, 24, 39, 0.03); transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease, border-color 150ms ease; }
-    .session-card:hover { transform: translateY(-1px); border-color: rgba(17, 24, 39, 0.16); box-shadow: 0 6px 18px rgba(17, 24, 39, 0.06); }
+    .session-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; background: #ffffff; border: 1px solid transparent; box-shadow: var(--shadow-border); border-radius: 18px; color: inherit; transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease; }
+    @media (hover: hover) {
+      .session-card:hover { transform: translateY(-1px); box-shadow: var(--shadow-border-hover); }
+    }
     .session-info { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
     .session-name { font-size: 14px; font-weight: 600; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .session-meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #6b7280; }
+    .session-meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #6b7280; font-variant-numeric: tabular-nums; }
     .badge { padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 500; background: #f3f4f6; color: #4b5563; }
     .badge[data-state="live"] { background: #ecfdf5; color: #059669; }
     .badge[data-state="stopped"], .badge[data-state="stale"] { background: #fffbeb; color: #d97706; }
     .badge[data-state="error"] { background: #fef2f2; color: #dc2626; }
-    .open-pill { flex-shrink: 0; padding: 6px 12px; border-radius: 9999px; background: #111827; color: #ffffff; font-size: 12px; font-weight: 500; text-decoration: none; }
+    .open-pill { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; padding-block: 6px; padding-inline-start: 14px; padding-inline-end: 12px; border-radius: 9999px; border: 1px solid transparent; background: #111827; color: #ffffff; font-size: 12px; font-weight: 500; text-decoration: none; -webkit-tap-highlight-color: transparent; transition: opacity 140ms ease; }
+    @media (hover: hover) {
+      .open-pill:hover { opacity: 0.9; }
+    }
     .card-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-    .remove-pill { padding: 6px 12px; border-radius: 9999px; background: #ffffff; color: #dc2626; border: 1px solid rgba(220, 38, 38, 0.22); font-size: 12px; font-weight: 500; cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease; }
-    .remove-pill:hover { background: #fef2f2; border-color: rgba(220, 38, 38, 0.4); }
-    .remove-pill:disabled { opacity: 0.5; cursor: not-allowed; }
+    .remove-pill { padding: 6px 12px; border-radius: 9999px; background: #ffffff; color: #dc2626; border: 1px solid transparent; box-shadow: 0 0 0 1px oklch(0.55 0.22 25 / 0.22); font-size: 12px; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color 140ms ease, box-shadow 140ms ease; }
+    @media (hover: hover) {
+      .remove-pill:hover { background: #fef2f2; box-shadow: 0 0 0 1px oklch(0.55 0.22 25 / 0.4); }
+    }
+    .remove-pill:disabled, ui-button[data-pending] .remove-pill { opacity: 0.55; cursor: not-allowed; }
+    ui-button:not([data-pending]) [data-show="pending"],
+    ui-button[data-pending] [data-show="idle"] { display: none; }
+    .dialog-backdrop { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.4); backdrop-filter: blur(2px); z-index: 9998; transition: opacity 150ms ease; }
+    .dialog-backdrop[data-starting-style], .dialog-backdrop[data-ending-style] { opacity: 0; }
+    .dialog-content { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(1); width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; background: #ffffff; border: 1px solid transparent; border-radius: 22px; padding: 18px; box-shadow: 0 0 0 1px oklch(0 0 0 / 0.06), 0 20px 48px oklch(0 0 0 / 0.18); z-index: 9999; display: flex; flex-direction: column; gap: 10px; transition: opacity 160ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1); }
+    .dialog-content[data-starting-style], .dialog-content[data-ending-style] { opacity: 0; transform: translate(-50%, -48%) scale(0.96); }
+    .dialog-title { font-size: 15px; font-weight: 600; color: #111827; margin: 0; }
+    .dialog-desc { font-size: 13px; color: #6b7280; margin: 0; line-height: 1.5; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+    .dialog-cancel { padding: 6px 14px; border-radius: 9999px; background: #f3f4f6; color: #111827; border: 1px solid transparent; font-size: 12px; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .dialog-confirm { padding: 6px 14px; border-radius: 9999px; background: #dc2626; color: #ffffff; border: 1px solid transparent; font-size: 12px; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .section-bar { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px 2px; }
-    .clear-btn { background: transparent; border: 0; color: #6b7280; font-size: 12px; font-weight: 500; cursor: pointer; padding: 2px 6px; border-radius: 9999px; }
-    .clear-btn:hover { color: #dc2626; background: #fef2f2; }
-    .empty { background: #ffffff; border: 1px solid rgba(17, 24, 39, 0.08); border-radius: 16px; padding: 24px; box-shadow: 0 2px 8px rgba(17, 24, 39, 0.03); }
+    .clear-btn { background: transparent; border: 1px solid transparent; color: #6b7280; font-size: 12px; font-weight: 500; cursor: pointer; padding: 3px 8px; border-radius: 9999px; -webkit-tap-highlight-color: transparent; }
+    @media (hover: hover) {
+      .clear-btn:hover { color: #dc2626; background: #fef2f2; }
+    }
+    .empty { background: #ffffff; border: 1px solid transparent; box-shadow: var(--shadow-border); border-radius: 20px; padding: 24px; }
     .empty-title { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
     .empty-desc { margin: 0; font-size: 13px; color: #6b7280; line-height: 1.5; }
   </style>
@@ -202,7 +252,24 @@ export async function getUserIndex(
     <section>
       <div class="section-bar">
         <div class="section-title" id="sessions-heading">Your Sessions (${sessions.length})</div>
-        ${sessions.length > 0 ? '<button type="button" id="clear-all-btn" class="clear-btn">Clear All</button>' : ""}
+        ${
+          sessions.length > 0
+            ? `<ui-alert-dialog id="clear-all-dialog">
+                <ui-alert-dialog-trigger>
+                  <button type="button" id="clear-all-btn" class="clear-btn">Clear All</button>
+                </ui-alert-dialog-trigger>
+                <ui-alert-dialog-backdrop class="dialog-backdrop" hidden></ui-alert-dialog-backdrop>
+                <ui-alert-dialog-content class="dialog-content" hidden>
+                  <ui-alert-dialog-title class="dialog-title">Clear all sessions?</ui-alert-dialog-title>
+                  <ui-alert-dialog-description class="dialog-desc">This permanently removes all preview sessions from your workspace.</ui-alert-dialog-description>
+                  <div class="dialog-actions">
+                    <ui-alert-dialog-close><button type="button" class="dialog-cancel">Cancel</button></ui-alert-dialog-close>
+                    <ui-alert-dialog-close value="confirm"><button type="button" class="dialog-confirm">Clear All</button></ui-alert-dialog-close>
+                  </div>
+                </ui-alert-dialog-content>
+              </ui-alert-dialog>`
+            : ""
+        }
       </div>
       <div id="sessions-container">
         ${listHtml}
@@ -217,32 +284,30 @@ export async function getUserIndex(
         if (heading) heading.textContent = "Your Sessions (" + cards.length + ")";
         if (cards.length === 0) location.reload();
       }
-      document.addEventListener("click", function (e) {
-        var btn = e.target && e.target.closest ? e.target.closest("[data-remove-session]") : null;
-        if (!btn) return;
-        var id = btn.getAttribute("data-remove-session");
-        if (!id) return;
-        btn.disabled = true;
-        btn.textContent = "Removing...";
-        fetch("/api/sessions/" + encodeURIComponent(id), { method: "DELETE" })
-          .then(function (res) {
-            if (!res.ok) throw new Error("Failed");
-            var card = btn.closest(".session-card");
-            if (card) card.remove();
-            updateCount();
-          })
-          .catch(function () {
-            btn.disabled = false;
-            btn.textContent = "Remove";
-          });
+      document.querySelectorAll("ui-button").forEach(function (uiBtn) {
+        uiBtn.addEventListener("action", function (e) {
+          var inner = uiBtn.querySelector("[data-remove-session]");
+          if (!inner) return;
+          var id = inner.getAttribute("data-remove-session");
+          if (!id) return;
+          var task = fetch("/api/sessions/" + encodeURIComponent(id), { method: "DELETE" })
+            .then(function (res) {
+              if (!res.ok) throw new Error("Failed");
+              var card = uiBtn.closest(".session-card");
+              if (card) card.remove();
+              updateCount();
+            });
+          if (e.detail && typeof e.detail.waitUntil === "function") {
+            e.detail.waitUntil(task);
+          }
+        });
       });
-      var clearBtn = document.getElementById("clear-all-btn");
-      if (clearBtn) {
-        clearBtn.addEventListener("click", function () {
+      var clearDialog = document.getElementById("clear-all-dialog");
+      if (clearDialog) {
+        clearDialog.addEventListener("close", function (e) {
+          if (!e.detail || e.detail.value !== "confirm") return;
           var cards = Array.prototype.slice.call(document.querySelectorAll(".session-card"));
           if (cards.length === 0) return;
-          clearBtn.disabled = true;
-          clearBtn.textContent = "Clearing...";
           Promise.all(cards.map(function (c) {
             return fetch("/api/sessions/" + encodeURIComponent(c.getAttribute("data-session-id")), { method: "DELETE" });
           })).then(function () { location.reload(); });
@@ -470,7 +535,7 @@ export async function servePreview(
       .setHeader("Content-Type", "text/html; charset=utf-8")
       .setHeader(
         "Content-Security-Policy",
-        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:;",
+        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://ui-sdk.dev; font-src 'self' https://fonts.gstatic.com data:; script-src 'self' 'unsafe-inline' https://ui-sdk.dev; connect-src 'self' ws: wss:;",
       )
       .send(html);
   } catch (err) {

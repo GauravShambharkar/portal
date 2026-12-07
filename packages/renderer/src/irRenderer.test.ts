@@ -42,6 +42,8 @@ describe("renderIrSnapshot", () => {
     expect(result.output.html).toContain('data-height="650"');
     expect(result.output.html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(result.output.html).not.toContain("<script>alert(1)</script>");
+    expect(result.output.html).toContain("<ui-popover>");
+    expect(result.output.html).toContain("<ui-toggle-group");
   });
 
   it("renders freeform absolute children with coordinates, z-index, and rotation", () => {

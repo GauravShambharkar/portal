@@ -11,7 +11,9 @@
   "dependencies": {
     "@repo/design-schema": "*",
     "@repo/figma-parser": "*",
-    "@repo/shared": "*"
+    "@repo/shared": "*",
+    "@ui-sdk/core": "^0.1.0-beta.24",
+    "@ui-sdk/web": "^0.1.0-beta.23"
   },
   "devDependencies": {
     "@figma/plugin-typings": "latest",

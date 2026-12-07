@@ -27,11 +27,7 @@ export function buildPreviewRuntimeJs(sessionId: string, revision: number): stri
   var dotEl = document.getElementById("portal-fab-dot");
   var stageEl = document.getElementById("portal-stage");
   var frameEl = document.getElementById("portal-frame");
-  var modalEl = document.getElementById("portal-modal");
-  var toggleBtn = document.getElementById("portal-fab-toggle");
-  var closeBtn = document.getElementById("portal-modal-close");
-  var modeButtons = document.querySelectorAll("[data-portal-mode]");
-  var presetButtons = document.querySelectorAll("[data-portal-preset]");
+  var toggleGroup = document.getElementById("portal-mode-group");
 
   var currentMode = "full";
   var currentPresetWidth = 0;
@@ -46,94 +42,52 @@ export function buildPreviewRuntimeJs(sessionId: string, revision: number): stri
     }
   }
 
-  function updateActiveButton(activeBtn) {
-    modeButtons.forEach(function (b) { b.removeAttribute("data-active"); });
-    presetButtons.forEach(function (b) { b.removeAttribute("data-active"); });
-    if (activeBtn) activeBtn.setAttribute("data-active", "true");
-  }
-
-  function applyScale(mode, customWidth, activeBtn) {
-    if (!frameEl || !stageEl) return;
-    currentMode = mode;
-    if (customWidth) currentPresetWidth = customWidth;
-    if (activeBtn) updateActiveButton(activeBtn);
+  function applyScaleValue(val) {
+    if (!frameEl || !stageEl || !val) return;
     var origW = Number(frameEl.getAttribute("data-width")) || 1440;
     frameEl.style.transform = "none";
     frameEl.style.zoom = "1";
 
-    if (mode === "fit") {
+    if (val === "fit") {
+      currentMode = "fit";
       var availW = Math.max(320, stageEl.clientWidth);
       var fitScale = Math.min(1, availW / origW);
       frameEl.style.width = origW + "px";
       frameEl.style.zoom = fitScale.toFixed(4);
-    } else if (mode === "actual") {
+    } else if (val === "actual") {
+      currentMode = "actual";
       frameEl.style.width = origW + "px";
-    } else if (mode === "preset" && customWidth) {
-      frameEl.style.width = customWidth + "px";
+    } else if (val.indexOf("preset:") === 0) {
+      currentMode = "preset";
+      currentPresetWidth = Number(val.slice(7)) || 1440;
+      frameEl.style.width = currentPresetWidth + "px";
     } else {
+      currentMode = "full";
       var fullScale = stageEl.clientWidth / origW;
       frameEl.style.width = origW + "px";
       frameEl.style.zoom = fullScale.toFixed(4);
     }
   }
 
-  function setModalOpen(open) {
-    if (!modalEl || !toggleBtn) return;
-    modalEl.setAttribute("data-open", open ? "true" : "false");
-    modalEl.setAttribute("aria-hidden", open ? "false" : "true");
-    toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
-  }
-
-  if (toggleBtn && modalEl) {
-    toggleBtn.addEventListener("click", function () {
-      var isOpen = modalEl.getAttribute("data-open") === "true";
-      setModalOpen(!isOpen);
+  if (toggleGroup) {
+    toggleGroup.addEventListener("valuechange", function (event) {
+      var nextVal = event.detail && event.detail.value;
+      var picked = Array.isArray(nextVal) ? nextVal[nextVal.length - 1] : nextVal;
+      if (picked) {
+        applyScaleValue(String(picked));
+      } else {
+        event.preventDefault();
+      }
     });
   }
-
-  if (closeBtn && modalEl) {
-    closeBtn.addEventListener("click", function () {
-      setModalOpen(false);
-    });
-  }
-
-  document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && modalEl && modalEl.getAttribute("data-open") === "true") {
-      setModalOpen(false);
-    }
-  });
-
-  document.addEventListener("click", function (e) {
-    if (!modalEl || !toggleBtn) return;
-    if (modalEl.getAttribute("data-open") !== "true") return;
-    var widget = modalEl.parentElement;
-    if (widget && !widget.contains(e.target)) {
-      setModalOpen(false);
-    }
-  });
-
-  modeButtons.forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      var mode = btn.getAttribute("data-portal-mode");
-      applyScale(mode, 0, btn);
-    });
-  });
-
-  presetButtons.forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      var w = Number(btn.getAttribute("data-portal-preset"));
-      applyScale("preset", w, btn);
-    });
-  });
 
   window.addEventListener("resize", function () {
     if (currentMode === "full" || currentMode === "fit") {
-      applyScale(currentMode, currentPresetWidth);
+      applyScaleValue(currentMode);
     }
   });
 
-  var defaultBtn = document.querySelector('[data-portal-mode="full"]');
-  applyScale("full", 0, defaultBtn);
+  applyScaleValue("full");
 
   var pollTimer = null;
 
@@ -220,6 +174,7 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${safeTitle} — Portal Preview</title>
   ${fontsLink}
+  <script type="module" src="https://ui-sdk.dev/web.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     html, body {
@@ -252,44 +207,49 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       font-size: 12px;
       color: #111827;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 8px;
-      pointer-events: none;
+      --portal-ring:
+        0px 0px 0px 1px oklch(0 0 0 / 0.06),
+        0px 1px 2px -1px oklch(0 0 0 / 0.06),
+        0px 2px 4px 0px oklch(0 0 0 / 0.04);
+      --portal-ring-hover:
+        0px 0px 0px 1px oklch(0 0 0 / 0.1),
+        0px 2px 6px -1px oklch(0 0 0 / 0.08),
+        0px 4px 10px 0px oklch(0 0 0 / 0.05);
     }
     .portal-modal {
-      width: 272px;
+      width: 276px;
+      max-height: calc(100vh - 88px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
       background: #ffffff;
-      border: 1px solid rgba(17, 24, 39, 0.08);
-      border-radius: 16px;
+      border: 1px solid transparent;
+      border-radius: 22px;
       padding: 12px;
-      box-shadow: 0 12px 32px rgba(17, 24, 39, 0.12), 0 2px 6px rgba(17, 24, 39, 0.04);
+      box-shadow:
+        0px 0px 0px 1px oklch(0 0 0 / 0.06),
+        0px 12px 32px oklch(0 0 0 / 0.12),
+        0px 2px 6px oklch(0 0 0 / 0.04);
       display: flex;
       flex-direction: column;
       gap: 10px;
+      transform-origin: var(--transform-origin, bottom right);
+      transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .portal-modal[data-starting-style],
+    .portal-modal[data-ending-style] {
       opacity: 0;
       transform: translateY(8px) scale(0.96);
-      transform-origin: bottom right;
-      pointer-events: none;
-      visibility: hidden;
-      transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
-                  transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
-                  visibility 200ms;
-    }
-    .portal-modal[data-open="true"] {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-      pointer-events: auto;
-      visibility: visible;
     }
     .portal-modal-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      padding-inline-start: 4px;
     }
     .portal-title {
+      display: block;
       font-weight: 600;
       color: #111827;
       font-size: 13px;
@@ -299,65 +259,76 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
       text-overflow: ellipsis;
     }
     .portal-dims {
+      display: block;
       color: #6b7280;
       font-size: 11px;
       font-variant-numeric: tabular-nums;
       margin-top: 2px;
     }
     .portal-close {
-      width: 24px;
-      height: 24px;
+      width: 26px;
+      height: 26px;
       border-radius: 9999px;
       background: #f3f4f6;
-      border: 0;
+      border: 1px solid transparent;
       color: #6b7280;
       cursor: pointer;
-      font-size: 14px;
-      line-height: 1;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+      -webkit-tap-highlight-color: transparent;
       transition: background-color 140ms ease, color 140ms ease;
     }
-    .portal-close:hover {
-      background: #e5e7eb;
-      color: #111827;
+    @media (hover: hover) {
+      .portal-close:hover {
+        background: #e5e7eb;
+        color: #111827;
+      }
     }
     .portal-status-row {
       display: flex;
       align-items: center;
       gap: 6px;
       flex-wrap: wrap;
+      padding-inline-start: 4px;
     }
     .portal-controls {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 6px;
     }
+    .portal-controls ui-toggle {
+      display: contents;
+    }
     .portal-btn {
       background: #f9fafb;
       color: #374151;
-      border: 1px solid rgba(17, 24, 39, 0.08);
+      border: 1px solid transparent;
+      box-shadow: var(--portal-ring);
       border-radius: 9999px;
       padding: 6px 10px;
       font-size: 11px;
       font-weight: 500;
       cursor: pointer;
       text-align: center;
-      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 140ms ease, box-shadow 140ms ease, color 140ms ease, transform 120ms ease;
     }
-    .portal-btn:hover {
-      background: #f3f4f6;
-      color: #111827;
+    @media (hover: hover) {
+      .portal-btn:hover {
+        background: #f3f4f6;
+        color: #111827;
+        box-shadow: var(--portal-ring-hover);
+      }
     }
     .portal-btn:active {
       transform: scale(0.97);
     }
-    .portal-btn[data-active="true"] {
+    ui-toggle[data-pressed] .portal-btn {
       background: #111827;
       color: #ffffff;
-      border-color: #111827;
+      box-shadow: 0 0 0 1px #111827;
     }
     .portal-badge {
       padding: 3px 8px;
@@ -373,24 +344,32 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
     .portal-badge[data-state="error"] { background: #fef2f2; color: #dc2626; }
     .portal-badge-warn { background: #fffbeb; color: #b45309; }
     .portal-fab {
-      pointer-events: auto;
       display: inline-flex;
       align-items: center;
       gap: 7px;
       background: #ffffff;
       color: #111827;
-      border: 1px solid rgba(17, 24, 39, 0.08);
+      border: 1px solid transparent;
       border-radius: 9999px;
       padding: 8px 14px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
-      box-shadow: 0 8px 24px rgba(17, 24, 39, 0.12), 0 1px 3px rgba(17, 24, 39, 0.06);
+      -webkit-tap-highlight-color: transparent;
+      box-shadow:
+        0px 0px 0px 1px oklch(0 0 0 / 0.08),
+        0px 8px 24px oklch(0 0 0 / 0.12),
+        0px 1px 3px oklch(0 0 0 / 0.06);
       transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms ease;
     }
-    .portal-fab:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 10px 28px rgba(17, 24, 39, 0.16), 0 2px 4px rgba(17, 24, 39, 0.06);
+    @media (hover: hover) {
+      .portal-fab:hover {
+        transform: translateY(-1px);
+        box-shadow:
+          0px 0px 0px 1px oklch(0 0 0 / 0.12),
+          0px 10px 28px oklch(0 0 0 / 0.16),
+          0px 2px 4px oklch(0 0 0 / 0.06);
+      }
     }
     .portal-fab:active {
       transform: scale(0.97);
@@ -415,31 +394,41 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
   </main>
 
   <aside class="portal-widget" data-session-id="${safeSessionId}">
-    <div id="portal-modal" class="portal-modal" role="dialog" aria-label="Portal Preview Settings" data-open="false" aria-hidden="true">
-      <div class="portal-modal-header">
-        <div style="min-width: 0;">
-          <div class="portal-title">${safeTitle}</div>
-          <div class="portal-dims">${options.frameWidth} &times; ${options.frameHeight}</div>
+    <ui-popover>
+      <ui-popover-trigger>
+        <button id="portal-fab-toggle" class="portal-fab" type="button" aria-label="Toggle Portal Settings">
+          <span id="portal-fab-dot" class="portal-fab-dot" data-state="live"></span>
+          <span>Portal</span>
+        </button>
+      </ui-popover-trigger>
+      <ui-popover-content id="portal-modal" class="portal-modal" side="top" align="end" hidden>
+        <div class="portal-modal-header">
+          <div style="min-width: 0;">
+            <ui-popover-title class="portal-title">${safeTitle}</ui-popover-title>
+            <ui-popover-description class="portal-dims">${options.frameWidth} &times; ${options.frameHeight}</ui-popover-description>
+          </div>
+          <ui-popover-close>
+            <button id="portal-modal-close" class="portal-close" type="button" aria-label="Close">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                <path d="M4 4l8 8M12 4l-8 8" vector-effect="non-scaling-stroke" />
+              </svg>
+            </button>
+          </ui-popover-close>
         </div>
-        <button id="portal-modal-close" class="portal-close" type="button" aria-label="Close">&times;</button>
-      </div>
-      <div class="portal-status-row">
-        <span id="portal-status-pill" class="portal-badge" data-state="live">Live &middot; rev ${options.revision}</span>
-        ${diagnosticsBadge}
-      </div>
-      <div class="portal-controls">
-        <button type="button" class="portal-btn" data-portal-mode="full">Full (100%)</button>
-        <button type="button" class="portal-btn" data-portal-mode="actual">Actual Size</button>
-        <button type="button" class="portal-btn" data-portal-mode="fit">Fit</button>
-        <button type="button" class="portal-btn" data-portal-preset="1440">Desktop</button>
-        <button type="button" class="portal-btn" data-portal-preset="768">Tablet</button>
-        <button type="button" class="portal-btn" data-portal-preset="390">Mobile</button>
-      </div>
-    </div>
-    <button id="portal-fab-toggle" class="portal-fab" type="button" aria-expanded="false" aria-label="Toggle Portal Settings">
-      <span id="portal-fab-dot" class="portal-fab-dot" data-state="live"></span>
-      <span>Portal</span>
-    </button>
+        <div class="portal-status-row">
+          <span id="portal-status-pill" class="portal-badge" data-state="live">Live &middot; rev ${options.revision}</span>
+          ${diagnosticsBadge}
+        </div>
+        <ui-toggle-group id="portal-mode-group" class="portal-controls" default-value="full" aria-label="Preview viewport mode">
+          <ui-toggle value="full"><button type="button" class="portal-btn">Full (100%)</button></ui-toggle>
+          <ui-toggle value="actual"><button type="button" class="portal-btn">Actual Size</button></ui-toggle>
+          <ui-toggle value="fit"><button type="button" class="portal-btn">Fit</button></ui-toggle>
+          <ui-toggle value="preset:1440"><button type="button" class="portal-btn">Desktop</button></ui-toggle>
+          <ui-toggle value="preset:768"><button type="button" class="portal-btn">Tablet</button></ui-toggle>
+          <ui-toggle value="preset:390"><button type="button" class="portal-btn">Mobile</button></ui-toggle>
+        </ui-toggle-group>
+      </ui-popover-content>
+    </ui-popover>
   </aside>
 
   <script>${runtimeJs}</script>

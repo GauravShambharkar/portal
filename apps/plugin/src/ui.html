@@ -4,85 +4,99 @@
   <meta charset="utf-8" />
   <style>
     *, *::before, *::after { box-sizing: border-box; }
+    :root {
+      --surface-bg: var(--figma-color-bg, #ffffff);
+      --surface-card: var(--figma-color-bg-secondary, #f9fafb);
+      --text-primary: var(--figma-color-text, #111827);
+      --text-muted: var(--figma-color-text-secondary, #6b7280);
+      --accent: var(--figma-color-bg-brand, #0d99ff);
+      --accent-text: var(--figma-color-text-onbrand, #ffffff);
+      --shadow-ring:
+        0px 0px 0px 1px oklch(0 0 0 / 0.08),
+        0px 1px 2px -1px oklch(0 0 0 / 0.06),
+        0px 2px 4px 0px oklch(0 0 0 / 0.04);
+      --shadow-ring-hover:
+        0px 0px 0px 1px oklch(0 0 0 / 0.14),
+        0px 2px 4px -1px oklch(0 0 0 / 0.08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --shadow-ring: 0 0 0 1px oklch(1 0 0 / 0.1);
+        --shadow-ring-hover: 0 0 0 1px oklch(1 0 0 / 0.18);
+      }
+    }
     body {
-      font-family: system-ui, -apple-system, sans-serif;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       margin: 0;
-      padding: 6px 12px;
-      color: var(--figma-color-text, #111827);
-      background: var(--figma-color-bg, #ffffff);
+      padding: 8px 12px;
+      color: var(--text-primary);
+      background: var(--surface-bg);
       font-size: 12px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 8px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .surface {
+      background: var(--surface-card);
+      border: 1px solid transparent;
+      box-shadow: var(--shadow-ring);
+      border-radius: 12px;
+      padding: 6px 12px;
     }
     .header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 6px 12px;
-      border: 1px solid var(--figma-color-border, #e5e7eb);
-      border-radius: 6px;
-    }
-    .header-left {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-weight: 600;
     }
     .badge {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 2px 8px;
-      border-radius: 999px;
+      gap: 6px;
+      padding: 2px 9px;
+      border-radius: 9999px;
       font-size: 11px;
       font-weight: 500;
-      background: var(--figma-color-bg-secondary, #f3f4f6);
-      color: var(--figma-color-text-secondary, #6b7280);
+      background: oklch(0 0 0 / 0.05);
+      color: var(--text-muted);
     }
     .badge[data-state="connected"] {
-      background: rgba(16, 185, 129, 0.16);
-      color: #10b981;
+      background: rgba(16, 185, 129, 0.14);
+      color: #059669;
     }
     .badge[data-state="disconnected"] {
-      background: rgba(239, 68, 68, 0.16);
-      color: #ef4444;
+      background: rgba(239, 68, 68, 0.14);
+      color: #dc2626;
     }
     .badge[data-state="checking"] {
       background: rgba(59, 130, 246, 0.14);
-      color: #3b82f6;
+      color: #2563eb;
     }
     .dot {
       width: 6px;
       height: 6px;
-      border-radius: 999px;
+      border-radius: 9999px;
       background: currentColor;
     }
     .spinner {
       display: none;
       width: 10px;
       height: 10px;
-      border-radius: 999px;
+      border-radius: 9999px;
       border: 1.5px solid currentColor;
       border-top-color: transparent;
       animation: portalSpin 0.7s linear infinite;
     }
     .badge[data-state="checking"] .dot { display: none; }
     .badge[data-state="checking"] .spinner { display: inline-block; }
-    @keyframes portalSpin {
-      to { transform: rotate(360deg); }
-    }
-    .card {
-      border: 1px solid var(--figma-color-border, #e5e7eb);
-      border-radius: 6px;
-      padding: 6px 12px;
-    }
+    @keyframes portalSpin { to { transform: rotate(360deg); } }
     .label {
       font-size: 10px;
+      font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--figma-color-text-secondary, #6b7280);
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
       margin-bottom: 2px;
     }
     .selection-text {
@@ -90,76 +104,103 @@
       overflow: hidden;
       text-overflow: ellipsis;
       font-weight: 500;
+      font-variant-numeric: tabular-nums;
     }
     .actions {
       display: flex;
       gap: 6px;
     }
+    ui-button { display: contents; }
     button {
       flex: 1;
-      padding: 6px 12px;
-      border-radius: 6px;
-      border: 0;
-      background: var(--figma-color-bg-brand, #0d99ff);
-      color: var(--figma-color-text-onbrand, #ffffff);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 9999px;
+      border: 1px solid transparent;
+      background: var(--accent);
+      color: var(--accent-text);
       cursor: pointer;
       font-size: 12px;
       font-weight: 600;
+      -webkit-tap-highlight-color: transparent;
+      transition: opacity 140ms ease, transform 120ms ease, box-shadow 140ms ease;
     }
     button.secondary {
       flex: 0 0 auto;
-      padding: 3px 8px;
+      padding: 4px 10px;
       font-size: 11px;
       font-weight: 500;
-      background: var(--figma-color-bg-secondary, #f3f4f6);
-      color: var(--figma-color-text, #111827);
-      border: 1px solid var(--figma-color-border, #d1d5db);
+      background: var(--surface-bg);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-ring);
     }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    @media (hover: hover) {
+      button:not(:disabled):hover { opacity: 0.92; }
+      button.secondary:not(:disabled):hover {
+        opacity: 1;
+        box-shadow: var(--shadow-ring-hover);
+      }
+    }
+    button:not(:disabled):active { transform: scale(0.97); }
+    button:disabled,
+    ui-button[data-pending] button {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
     .status {
       font-size: 11px;
-      color: var(--figma-color-text-secondary, #6b7280);
+      color: var(--text-muted);
       padding: 0 2px;
+      line-height: 1.4;
     }
     a {
-      color: var(--figma-color-text-brand, #0d99ff);
+      color: var(--accent);
       font-size: 11px;
       word-break: break-all;
       text-decoration: none;
     }
-    a:hover { text-decoration: underline; }
+    @media (hover: hover) {
+      a:hover { text-decoration: underline; }
+    }
   </style>
 </head>
 <body>
-  <div class="header">
-    <div class="header-left">
-      <span id="engine-status" class="badge" data-state="checking">
-        <span class="dot"></span>
-        <span class="spinner" aria-hidden="true"></span>
-        <span id="engine-status-text">Connecting...</span>
-      </span>
-    </div>
-    <button id="retry-connect" class="secondary" type="button">Retry</button>
+  <div class="surface header">
+    <span id="engine-status" class="badge" data-state="checking">
+      <span class="dot"></span>
+      <span class="spinner" aria-hidden="true"></span>
+      <span id="engine-status-text">Connecting...</span>
+    </span>
+    <ui-button id="retry-ui-btn" pending-announcement="Checking connection">
+      <button id="retry-connect" class="secondary" type="button">Retry</button>
+    </ui-button>
   </div>
 
-  <div class="card">
+  <div class="surface">
     <div class="label">Selection</div>
     <div id="selection-info" class="selection-text">Select a frame or section</div>
   </div>
 
   <div class="actions">
-    <button id="start-preview" type="button" disabled>Preview</button>
-    <button id="stop-preview" class="secondary" type="button" hidden>Stop</button>
+    <ui-button id="start-ui-btn" pending-announcement="Starting preview">
+      <button id="start-preview" type="button" disabled>Preview</button>
+    </ui-button>
+    <ui-button id="stop-ui-btn">
+      <button id="stop-preview" class="secondary" type="button" hidden>Stop</button>
+    </ui-button>
   </div>
 
   <div id="sync-status" class="status">Idle · Keep open for live sync</div>
 
-  <div id="preview-link-box" class="card" hidden>
+  <div id="preview-link-box" class="surface" hidden>
     <div class="label">Preview URL</div>
     <a id="preview-link" href="#" target="_blank" rel="noreferrer"></a>
   </div>
 
-  <div class="status" style="font-size: 11px; opacity: 0.85;">Note: use flex properties for best replications</div>
+  <div class="status">Note: use flex properties for best replications</div>
 
   <script src="../dist/ui.js"></script>
 </body>
