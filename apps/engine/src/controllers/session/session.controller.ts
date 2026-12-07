@@ -10,8 +10,6 @@ import {
 import { escapeHtml } from "@repo/renderer";
 import { envConfig } from "../../config/env.config.js";
 import { sessionManager } from "../../services/session/sessionManager.service.js";
-import { renderLandingPage } from "../../views/landingPage.view.js";
-import { renderWorkspacePage } from "../../views/workspacePage.view.js";
 
 const submitRevisionBodySchema = z.object({
   revision: z.number().int().positive(),
@@ -28,21 +26,42 @@ const uploadAssetBodySchema = z.object({
   dataBase64: z.string().min(1).max(14_000_000),
 });
 
-export function getIndex(req: Request, res: Response): void {
-  const hostHeader = req.get("host");
-  const displayHost =
-    envConfig.PORTAL_PUBLIC_URL?.replace(/\/+$/, "") ??
-    (hostHeader
-      ? `${req.protocol}://${hostHeader}`
-      : `http://${envConfig.PORTAL_HOST}:${envConfig.PORTAL_PORT}`);
+export function getIndex(_req: Request, res: Response): void {
+  const webUrl = process.env.PORTAL_WEB_URL?.replace(/\/+$/, "");
+  if (webUrl) {
+    res.redirect(302, webUrl);
+    return;
+  }
 
-  res
-    .status(200)
-    .setHeader("Content-Type", "text/html; charset=utf-8")
-    .send(renderLandingPage(displayHost));
+  res.status(200).json(
+    new ApiResponse(200, {
+      service: "portal-engine",
+      status: "ok",
+    }),
+  );
 }
 
 export async function getUserIndex(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const userParsed = userIdSchema.safeParse(req.params.userId);
+  if (!userParsed.success) {
+    next(new ApiError(404, "Workspace not found"));
+    return;
+  }
+
+  const webUrl = process.env.PORTAL_WEB_URL?.replace(/\/+$/, "");
+  if (webUrl) {
+    res.redirect(302, `${webUrl}/${encodeURIComponent(userParsed.data)}`);
+    return;
+  }
+
+  await listUserSessions(req, res, next);
+}
+
+export async function listUserSessions(
   req: Request,
   res: Response,
   next: NextFunction,
@@ -58,19 +77,20 @@ export async function getUserIndex(
     const rawSessions = await sessionManager.listSessions(userId);
     const sessions = rawSessions
       .slice()
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map((s) => ({
+        userId: s.userId,
+        sessionId: s.sessionId,
+        rootId: s.rootId,
+        rootName: s.rootName,
+        revision: s.revision,
+        status: s.status,
+        diagnostics: s.diagnostics,
+        createdAt: s.createdAt,
+        updatedAt: s.updatedAt,
+      }));
 
-    const hostHeader = req.get("host");
-    const displayHost =
-      envConfig.PORTAL_PUBLIC_URL?.replace(/\/+$/, "") ??
-      (hostHeader
-        ? `${req.protocol}://${hostHeader}`
-        : `http://${envConfig.PORTAL_HOST}:${envConfig.PORTAL_PORT}`);
-
-    res
-      .status(200)
-      .setHeader("Content-Type", "text/html; charset=utf-8")
-      .send(renderWorkspacePage(userId, displayHost, sessions));
+    res.status(200).json(new ApiResponse(200, { userId, sessions }));
   } catch (err) {
     next(err);
   }

@@ -12,6 +12,7 @@ import {
   getIndex,
   getSessionStatus,
   getUserIndex,
+  listUserSessions,
   serveAsset,
   servePreview,
   stopSession,
@@ -56,6 +57,7 @@ export function createEngineApp() {
   app.get("/", getIndex);
   app.get(endpoints.system.health, getHealth);
   app.post(endpoints.session.create, createSession);
+  app.get(endpoints.session.listByUser, listUserSessions);
   app.get(endpoints.session.get, getSessionStatus);
   app.delete(endpoints.session.delete, deleteSession);
   app.post(endpoints.session.snapshot, requireSessionToken, submitRevision);

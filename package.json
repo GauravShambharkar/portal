@@ -16,6 +16,7 @@
   },
   "devDependencies": {
     "@types/node": "latest",
+    "agentation": "^3.1.2",
     "turbo": "latest",
     "typescript": "latest",
     "vitest": "latest"

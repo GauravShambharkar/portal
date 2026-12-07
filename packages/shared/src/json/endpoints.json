@@ -4,6 +4,7 @@
   },
   "session": {
     "create": "/api/sessions",
+    "listByUser": "/api/users/:userId/sessions",
     "get": "/api/sessions/:id",
     "delete": "/api/sessions/:id",
     "snapshot": "/api/sessions/:id/snapshot",
