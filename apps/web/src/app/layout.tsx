@@ -6,6 +6,9 @@ export const metadata: Metadata = {
   title: "Portal — Live Browser Previews for Figma",
   description:
     "Select any frame or section in Figma Desktop, launch Portal, and inspect real typography, flex layout, gradients, and SVGs at a private URL.",
+  icons: {
+    icon: "/logo.jpg",
+  },
 };
 
 export default function RootLayout({

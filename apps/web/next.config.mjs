@@ -8,7 +8,7 @@ const monorepoRoot = path.resolve(__dirname, "../..");
 const engineUrl = (
   process.env.PORTAL_ENGINE_URL ||
   process.env.NEXT_PUBLIC_PORTAL_ENGINE_URL ||
-  "http://127.0.0.1:4242"
+  "http://127.0.0.1:4173"
 ).replace(/\/+$/, "");
 
 const nextConfig = {

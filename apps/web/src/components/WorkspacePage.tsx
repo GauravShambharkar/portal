@@ -65,26 +65,13 @@ export function WorkspacePage({
       <nav className="nav" aria-label="Workspace">
         <Link className="brand" href="/">
           <span className="brand-mark" aria-hidden="true">
-            <svg
-              width="15"
-              height="15"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <rect
-                x="2.5"
-                y="2.5"
-                width="11"
-                height="11"
-                rx="2.5"
-                vectorEffect="non-scaling-stroke"
-              />
-              <path d="M6 6h4v4H6z" vectorEffect="non-scaling-stroke" />
-            </svg>
+            <img
+              src="/logo.jpg"
+              alt=""
+              className="brand-logo"
+              width={28}
+              height={28}
+            />
           </span>
           <span className="brand-title">Portal</span>
         </Link>

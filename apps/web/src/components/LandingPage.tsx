@@ -46,26 +46,13 @@ export function LandingPage({ liveUrl }: LandingPageProps) {
       <nav className="nav" aria-label="Primary">
         <Link className="brand" href="/">
           <span className="brand-mark" aria-hidden="true">
-            <svg
-              width="15"
-              height="15"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <rect
-                x="2.5"
-                y="2.5"
-                width="11"
-                height="11"
-                rx="2.5"
-                vectorEffect="non-scaling-stroke"
-              />
-              <path d="M6 6h4v4H6z" vectorEffect="non-scaling-stroke" />
-            </svg>
+            <img
+              src="/logo.jpg"
+              alt=""
+              className="brand-logo"
+              width={28}
+              height={28}
+            />
           </span>
           <span className="brand-title">Portal</span>
         </Link>
@@ -108,26 +95,46 @@ export function LandingPage({ liveUrl }: LandingPageProps) {
               pendingAnnouncement="Downloading manifest.json"
               onClick={handleDownloadManifest}
             >
-              <span data-show="idle">Download manifest.json</span>
-              <span data-show="pending">Downloaded</span>
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M8 2.5v7.5" vectorEffect="non-scaling-stroke" />
-                <path d="M5 7.5 8 10.5l3-3" vectorEffect="non-scaling-stroke" />
-                <path
-                  d="M3 12.5h10"
-                  vectorEffect="non-scaling-stroke"
-                />
-              </svg>
+              <span className="btn-label-stack">
+                <span data-show="idle">Download manifest.json</span>
+                <span data-show="pending">Downloaded</span>
+              </span>
+              <span className="btn-icon-stack" aria-hidden="true">
+                <svg
+                  data-show="idle"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M8 2.5v7.5" vectorEffect="non-scaling-stroke" />
+                  <path
+                    d="M5 7.5 8 10.5l3-3"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                  <path d="M3 12.5h10" vectorEffect="non-scaling-stroke" />
+                </svg>
+                <svg
+                  data-show="pending"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path
+                    d="M3.5 8.5 6.5 11.5 12.5 4.5"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+              </span>
             </Button>
 
             {liveUrl ? (
@@ -136,32 +143,52 @@ export function LandingPage({ liveUrl }: LandingPageProps) {
                 pendingAnnouncement="Copied live URL"
                 onClick={handleCopyLiveUrl}
               >
-                <span data-show="idle">{liveUrl}</span>
-                <span data-show="pending">Copied URL</span>
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <rect
-                    x="5"
-                    y="5"
-                    width="8.5"
-                    height="8.5"
-                    rx="2"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                  <path
-                    d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2H3.5A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                </svg>
+                <span className="btn-label-stack">
+                  <span data-show="idle">{liveUrl}</span>
+                  <span data-show="pending">Copied URL</span>
+                </span>
+                <span className="btn-icon-stack" aria-hidden="true">
+                  <svg
+                    data-show="idle"
+                    width="13"
+                    height="13"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <rect
+                      x="5"
+                      y="5"
+                      width="8.5"
+                      height="8.5"
+                      rx="2"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    <path
+                      d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2H3.5A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </svg>
+                  <svg
+                    data-show="pending"
+                    width="13"
+                    height="13"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path
+                      d="M3.5 8.5 6.5 11.5 12.5 4.5"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </svg>
+                </span>
               </Button>
             ) : null}
           </div>

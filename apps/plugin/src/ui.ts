@@ -1,7 +1,10 @@
 import "@ui-sdk/web/button";
 import { parseFigmaExtractionToIr, type RawFigmaNode } from "@repo/figma-parser";
 
-const LOCAL_ENGINE_URL = "http://localhost:4173";
+const LOCAL_ENGINE_URLS = [
+  "http://localhost:4173",
+  "http://127.0.0.1:4173",
+];
 const CLOUD_ENGINE_URL = "https://liveportalui.vercel.app";
 let ENGINE_URL = CLOUD_ENGINE_URL;
 
@@ -57,27 +60,34 @@ async function checkEngineHealth() {
   if (retryBtn) retryBtn.disabled = true;
 
   try {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 1200);
-      const localRes = await fetch(`${LOCAL_ENGINE_URL}/health`, {
-        signal: controller.signal,
-      });
-      clearTimeout(timer);
-      if (localRes.ok) {
-        ENGINE_URL = LOCAL_ENGINE_URL;
-        engineConnected = true;
-        statusTextEl.textContent = "Local";
-        statusEl.dataset.state = "connected";
-        updateButtons();
-        return;
+    for (const localUrl of LOCAL_ENGINE_URLS) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 1200);
+        const localRes = await fetch(`${localUrl}/health`, {
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        if (localRes.ok) {
+          ENGINE_URL = localUrl;
+          engineConnected = true;
+          statusTextEl.textContent = "Local";
+          statusEl.dataset.state = "connected";
+          updateButtons();
+          return;
+        }
+      } catch {
+        // try next local host or fall back to cloud engine
       }
-    } catch {
-      // fall back to cloud engine
     }
 
     try {
-      const cloudRes = await fetch(`${CLOUD_ENGINE_URL}/health`);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4000);
+      const cloudRes = await fetch(`${CLOUD_ENGINE_URL}/health`, {
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
       if (cloudRes.ok) {
         ENGINE_URL = CLOUD_ENGINE_URL;
         engineConnected = true;

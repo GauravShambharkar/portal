@@ -32,11 +32,19 @@
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: var(--ink);
-  color: #ffffff;
+  background: var(--surface);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+  box-shadow: var(--ring);
+}
+
+.brand-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .brand-title {
@@ -266,7 +274,37 @@
 
 .btn-primary:not([data-pending]) [data-show="pending"],
 .btn-primary[data-pending] [data-show="idle"] {
-  display: none;
+  opacity: 0;
+  filter: blur(2px);
+  pointer-events: none;
+}
+
+.btn-primary:not([data-pending]) [data-show="pending"] {
+  transform: translateY(4px) scale(0.96);
+}
+
+.btn-primary[data-pending] [data-show="idle"] {
+  transform: translateY(-4px) scale(0.96);
+}
+
+.btn-label-stack,
+.btn-icon-stack {
+  display: inline-grid;
+  place-items: center;
+}
+
+.btn-label-stack > span,
+.btn-icon-stack > svg {
+  grid-area: 1 / 1;
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 200ms var(--ease-out),
+    filter 180ms var(--ease-out);
+}
+
+.btn-label-stack > span {
+  justify-self: start;
+  white-space: nowrap;
 }
 
 .host-copy-btn {
@@ -304,7 +342,17 @@
 
 .host-copy-btn:not([data-pending]) [data-show="pending"],
 .host-copy-btn[data-pending] [data-show="idle"] {
-  display: none;
+  opacity: 0;
+  filter: blur(2px);
+  pointer-events: none;
+}
+
+.host-copy-btn:not([data-pending]) [data-show="pending"] {
+  transform: translateY(4px) scale(0.96);
+}
+
+.host-copy-btn[data-pending] [data-show="idle"] {
+  transform: translateY(-4px) scale(0.96);
 }
 
 .workbench {
@@ -853,6 +901,13 @@
   .dialog-cancel,
   .dialog-confirm {
     transition: opacity 140ms ease;
+  }
+
+  .btn-label-stack > span,
+  .btn-icon-stack > svg {
+    transition: opacity 140ms ease;
+    transform: none !important;
+    filter: none !important;
   }
 
   .btn-ghost:active,
