@@ -25,12 +25,10 @@
         --ring-hover: 0 0 0 1px oklch(1 0 0 / 0.18);
       }
     }
+    [hidden] { display: none !important; }
     body {
       margin: 0;
-      padding: 6px 12px;
-      max-height: 256px;
-      overflow-y: auto;
-      overscroll-behavior: contain;
+      padding: 8px 12px 10px;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       font-size: 12px;
       line-height: 1.4;
@@ -38,7 +36,7 @@
       background: var(--bg);
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 8px;
       -webkit-font-smoothing: antialiased;
     }
     .bar {
@@ -46,11 +44,9 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 6px 12px;
-      background: var(--surface);
-      border: 1px solid transparent;
-      box-shadow: var(--ring);
-      border-radius: 12px;
+      padding: 2px 0;
+      background: transparent;
+      border: none;
     }
     .brand-row {
       display: inline-flex;
@@ -69,8 +65,9 @@
       color: var(--ink-muted);
     }
     .status-pill[data-state="connected"] {
-      background: rgba(16, 185, 129, 0.14);
+      background: transparent;
       color: #059669;
+      padding-inline: 0;
     }
     .status-pill[data-state="disconnected"] {
       background: rgba(239, 68, 68, 0.14);
@@ -100,11 +97,9 @@
     @keyframes spin { to { transform: rotate(360deg); } }
 
     .panel {
-      padding: 6px 12px;
-      background: var(--surface);
-      border: 1px solid transparent;
-      box-shadow: var(--ring);
-      border-radius: 12px;
+      padding: 2px 0;
+      background: transparent;
+      border: none;
       display: flex;
       flex-direction: column;
       gap: 2px;
@@ -172,6 +167,20 @@
       opacity: 0.45;
       cursor: not-allowed;
     }
+    ui-button:not([data-pending]) [data-show="pending"],
+    ui-button[data-pending] [data-show="idle"] {
+      display: none;
+    }
+    .btn-loading {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-loading .spinner {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+    }
     .meta-line {
       font-size: 11px;
       color: var(--ink-muted);
@@ -211,9 +220,20 @@
     <span id="selection-info" class="selection-val">Select a frame or section</span>
   </div>
 
+  <div id="preview-link-box" class="panel" hidden>
+    <span class="kicker">Live URL</span>
+    <a id="preview-link" class="link" href="#" target="_blank" rel="noreferrer"></a>
+  </div>
+
   <div class="controls">
     <ui-button id="start-ui-btn" pending-announcement="Starting preview">
-      <button id="start-preview" class="btn-primary" type="button" disabled>Preview</button>
+      <button id="start-preview" class="btn-primary" type="button" disabled>
+        <span data-show="idle">Preview</span>
+        <span data-show="pending" class="btn-loading">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Starting...</span>
+        </span>
+      </button>
     </ui-button>
     <ui-button id="stop-ui-btn">
       <button id="stop-preview" class="btn-ghost" type="button" style="padding: 7px 12px;" hidden>Stop</button>
@@ -221,11 +241,6 @@
   </div>
 
   <div id="sync-status" class="meta-line">Idle · Keep open for live sync</div>
-
-  <div id="preview-link-box" class="panel" hidden>
-    <span class="kicker">Live URL</span>
-    <a id="preview-link" class="link" href="#" target="_blank" rel="noreferrer"></a>
-  </div>
 
   <div class="meta-line">Note: use flex properties for best replications</div>
 

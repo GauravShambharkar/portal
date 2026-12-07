@@ -44,6 +44,8 @@ let currentSelection: {
 } | null = null;
 let activeSession: ActiveSession | null = null;
 let engineConnected = false;
+let isStartingPreview = false;
+let resolveStartPending: (() => void) | null = null;
 let portalUserId: string | undefined;
 
 function setSyncStatus(text: string) {
@@ -108,17 +110,45 @@ async function checkEngineHealth() {
 
 function updateButtons() {
   if (startBtn) {
-    startBtn.disabled = !(engineConnected && currentSelection?.status === "ready");
+    startBtn.disabled = !(
+      engineConnected &&
+      currentSelection?.status === "ready" &&
+      !isStartingPreview &&
+      !activeSession
+    );
   }
   if (stopBtn) {
     stopBtn.hidden = !activeSession;
   }
 }
 
+function finishStartPending() {
+  isStartingPreview = false;
+  if (resolveStartPending) {
+    const fn = resolveStartPending;
+    resolveStartPending = null;
+    fn();
+  }
+  updateButtons();
+}
+
 async function startPreviewFlow() {
-  if (!currentSelection || currentSelection.status !== "ready" || !currentSelection.rootId) {
+  if (
+    isStartingPreview ||
+    activeSession ||
+    !currentSelection ||
+    currentSelection.status !== "ready" ||
+    !currentSelection.rootId
+  ) {
     return;
   }
+
+  isStartingPreview = true;
+  updateButtons();
+
+  const waitForExtraction = new Promise<void>((resolve) => {
+    resolveStartPending = resolve;
+  });
 
   try {
     setSyncStatus("Creating preview session...");
@@ -158,10 +188,13 @@ async function startPreviewFlow() {
       { pluginMessage: { type: "preview.extract", rootId: activeSession.rootId } },
       "*",
     );
+    await waitForExtraction;
   } catch (err) {
+    activeSession = null;
     setSyncStatus(
       `Error: ${err instanceof Error ? err.message : "Failed to start preview"}`,
     );
+    finishStartPending();
   }
 }
 
@@ -335,11 +368,23 @@ window.onmessage = (event: MessageEvent) => {
     }
     updateButtons();
   } else if (msg.type === "preview.extracted") {
-    void handleExtractedPayload(msg);
+    void handleExtractedPayload(msg).finally(() => finishStartPending());
   } else if (msg.type === "preview.extractError") {
     setSyncStatus(`Extraction error: ${msg.message}`);
+    finishStartPending();
   }
 };
 
+function notifySize() {
+  const height = document.body.scrollHeight;
+  parent.postMessage({ pluginMessage: { type: "ui.resize", height } }, "*");
+}
+
+if (typeof ResizeObserver !== "undefined") {
+  const ro = new ResizeObserver(() => notifySize());
+  ro.observe(document.body);
+}
+
+notifySize();
 parent.postMessage({ pluginMessage: { type: "plugin.init" } }, "*");
 void checkEngineHealth();

@@ -1,6 +1,6 @@
 import { extractFigmaNodeTree } from "./extractors/figma/nodeExtractor.extractor.js";
 
-figma.showUI(__html__, { width: 264, height: 256, themeColors: true });
+figma.showUI(__html__, { width: 264, height: 300, themeColors: true });
 
 let activeRootId: string | null = null;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -168,7 +168,16 @@ figma.on("selectionchange", () => {
   });
 });
 
-figma.ui.onmessage = async (msg: { type: string; rootId?: string }) => {
+figma.ui.onmessage = async (msg: {
+  type: string;
+  rootId?: string;
+  height?: number;
+}) => {
+  if (msg.type === "ui.resize" && typeof msg.height === "number") {
+    figma.ui.resize(264, Math.min(460, Math.max(180, Math.ceil(msg.height))));
+    return;
+  }
+
   if (msg.type === "plugin.init") {
     const userId = await getOrCreatePortalUserId();
     figma.ui.postMessage({
