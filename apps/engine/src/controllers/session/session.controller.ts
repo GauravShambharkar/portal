@@ -10,6 +10,7 @@ import {
 import { escapeHtml } from "@repo/renderer";
 import { envConfig } from "../../config/env.config.js";
 import { sessionManager } from "../../services/session/sessionManager.service.js";
+import { renderLandingPage } from "../../views/landingPage.view.js";
 
 const submitRevisionBodySchema = z.object({
   revision: z.number().int().positive(),
@@ -37,77 +38,7 @@ export function getIndex(req: Request, res: Response): void {
   res
     .status(200)
     .setHeader("Content-Type", "text/html; charset=utf-8")
-    .send(`<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Portal — Figma Live Preview</title>
-  <style>
-    *, *::before, *::after { box-sizing: border-box; }
-    :root {
-      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-      --shadow-border:
-        0px 0px 0px 1px oklch(0 0 0 / 0.06),
-        0px 1px 2px -1px oklch(0 0 0 / 0.06),
-        0px 2px 4px 0px oklch(0 0 0 / 0.04);
-    }
-    body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #fafafa; color: #111827; min-height: 100vh; padding: 48px 20px; -webkit-font-smoothing: antialiased; }
-    .container { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
-    .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    .brand { display: flex; flex-direction: column; gap: 2px; }
-    h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
-    .sub { margin: 0; font-size: 13px; color: #6b7280; }
-    .engine-pill { display: inline-flex; align-items: center; gap: 7px; background: #ffffff; border: 1px solid transparent; box-shadow: var(--shadow-border); border-radius: 9999px; padding: 6px 12px; font-size: 12px; font-weight: 500; color: #059669; }
-    .dot { width: 7px; height: 7px; border-radius: 9999px; background: #10b981; }
-    .card { background: #ffffff; border: 1px solid transparent; box-shadow: var(--shadow-border); border-radius: 26px; padding: 16px; }
-    .card-body { padding: 4px 4px 14px; }
-    .card-title { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
-    .card-desc { margin: 0; font-size: 13px; color: #6b7280; line-height: 1.55; }
-    .card-desc code { background: #f3f4f6; color: #111827; padding: 1px 6px; border-radius: 6px; font-size: 11px; }
-    .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-    .step { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #f9fafb; border: 1px solid transparent; box-shadow: 0 0 0 1px oklch(0 0 0 / 0.04); font-size: 12px; color: #374151; opacity: 0; transform: translateY(6px); animation: stepIn 240ms var(--ease-out) forwards; }
-    .step:nth-child(1) { animation-delay: 0ms; }
-    .step:nth-child(2) { animation-delay: 45ms; }
-    .step:nth-child(3) { animation-delay: 80ms; }
-    @keyframes stepIn { to { opacity: 1; transform: translateY(0); } }
-    @media (prefers-reduced-motion: reduce) {
-      .step { opacity: 1; transform: none; animation: fadeIn 180ms ease; }
-      @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-    }
-    .step-num { width: 20px; height: 20px; border-radius: 9999px; background: #111827; color: #ffffff; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    @media (max-width: 560px) { .steps { grid-template-columns: 1fr; } }
-  </style>
-</head>
-<body>
-  <main class="container">
-    <header class="header">
-      <div class="brand">
-        <h1>Portal</h1>
-        <p class="sub">${escapeHtml(displayHost)}</p>
-      </div>
-      <div class="engine-pill">
-        <span class="dot"></span>
-        <span>Engine Running</span>
-      </div>
-    </header>
-    <div class="card">
-      <div class="card-body">
-        <div class="card-title">Private Figma-to-Browser Live Previews</div>
-        <p class="card-desc">
-          You will receive a private workspace URL (<code>/${"{userId}"}/preview/...</code>).
-          In <strong>Figma Desktop</strong>, open <strong>Plugins &rarr; Development &rarr; Import plugin from manifest...</strong> and select <code>apps/plugin/manifest.json</code> (or search <strong>Portal</strong> in Figma Plugins).
-        </p>
-      </div>
-      <div class="steps">
-        <div class="step"><span class="step-num">1</span><span>Select a Frame in Figma</span></div>
-        <div class="step"><span class="step-num">2</span><span>Click <strong>Preview</strong> in Portal</span></div>
-        <div class="step"><span class="step-num">3</span><span>Open your private URL</span></div>
-      </div>
-    </div>
-  </main>
-</body>
-</html>`);
+    .send(renderLandingPage(displayHost));
 }
 
 export async function getUserIndex(
