@@ -10,6 +10,7 @@ import {
   PopoverTrigger,
 } from "@ui-sdk/react/popover";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
+import { FeaturesBento } from "./FeaturesBento";
 
 interface LandingPageProps {
   liveUrl: string | null;
@@ -278,29 +279,39 @@ export function LandingPage({ liveUrl }: LandingPageProps) {
         </div>
       </section>
 
-      <section className="metrics" aria-label="Capabilities">
-        <div className="metric-card">
-          <div className="metric-label">Hybrid HTML/CSS + SVG</div>
-          <div className="metric-copy">
-            Text, Flexbox auto layout, gradients, shadows, and crisp exported
-            vector SVGs.
-          </div>
+      <FeaturesBento />
+
+      <section className="compare-strip" aria-label="Workflow comparison">
+        <div className="compare-card">
+          <div className="compare-kicker">Inspect Real Layout</div>
+          <p className="compare-copy">
+            Test actual browser computed styles, responsive breakpoints, text
+            wrapping, and gradients instead of guessing from static canvas
+            frames.
+          </p>
         </div>
-        <div className="metric-card">
-          <div className="metric-label">Private Per-User URLs</div>
-          <div className="metric-copy">
-            Each user gets an isolated workspace ID so designs never leak to
-            other visitors.
-          </div>
-        </div>
-        <div className="metric-card">
-          <div className="metric-label">Local &amp; Cloud Ready</div>
-          <div className="metric-copy">
-            Connects to your local engine when running, or falls back to the
-            cloud preview server.
-          </div>
+        <div className="compare-card">
+          <div className="compare-kicker">Zero Public Exposure</div>
+          <p className="compare-copy">
+            No sign-up required. Every Figma Desktop install generates a
+            constant 64-char hashed <code>userId</code> stored locally, with
+            previews and assets auto-deleted after 24 hours.
+          </p>
         </div>
       </section>
+
+      <footer className="site-footer">
+        <span className="footer-note">
+          Portal &middot; Figma Desktop &rarr; Real Browser DOM
+        </span>
+        <button
+          type="button"
+          className="footer-action"
+          onClick={handleDownloadManifest}
+        >
+          Download manifest.json
+        </button>
+      </footer>
     </div>
   );
 }
