@@ -46,6 +46,7 @@ export function getIndex(req: Request, res: Response): void {
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     :root {
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
       --shadow-border:
         0px 0px 0px 1px oklch(0 0 0 / 0.06),
         0px 1px 2px -1px oklch(0 0 0 / 0.06),
@@ -65,7 +66,15 @@ export function getIndex(req: Request, res: Response): void {
     .card-desc { margin: 0; font-size: 13px; color: #6b7280; line-height: 1.55; }
     .card-desc code { background: #f3f4f6; color: #111827; padding: 1px 6px; border-radius: 6px; font-size: 11px; }
     .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-    .step { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #f9fafb; border: 1px solid transparent; box-shadow: 0 0 0 1px oklch(0 0 0 / 0.04); font-size: 12px; color: #374151; }
+    .step { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #f9fafb; border: 1px solid transparent; box-shadow: 0 0 0 1px oklch(0 0 0 / 0.04); font-size: 12px; color: #374151; opacity: 0; transform: translateY(6px); animation: stepIn 240ms var(--ease-out) forwards; }
+    .step:nth-child(1) { animation-delay: 0ms; }
+    .step:nth-child(2) { animation-delay: 45ms; }
+    .step:nth-child(3) { animation-delay: 80ms; }
+    @keyframes stepIn { to { opacity: 1; transform: translateY(0); } }
+    @media (prefers-reduced-motion: reduce) {
+      .step { opacity: 1; transform: none; animation: fadeIn 180ms ease; }
+      @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    }
     .step-num { width: 20px; height: 20px; border-radius: 9999px; background: #111827; color: #ffffff; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
     @media (max-width: 560px) { .steps { grid-template-columns: 1fr; } }
   </style>
@@ -176,6 +185,7 @@ export async function getUserIndex(
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     :root {
+      --ease-out: cubic-bezier(0.23, 1, 0.3, 1);
       --shadow-border:
         0px 0px 0px 1px oklch(0 0 0 / 0.06),
         0px 1px 2px -1px oklch(0 0 0 / 0.06),
@@ -195,8 +205,8 @@ export async function getUserIndex(
     .dot { width: 7px; height: 7px; border-radius: 9999px; background: #10b981; }
     .section-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #6b7280; margin: 0; }
     .session-list { display: flex; flex-direction: column; gap: 8px; }
-    .session-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; background: #ffffff; border: 1px solid transparent; box-shadow: var(--shadow-border); border-radius: 18px; color: inherit; transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease; }
-    @media (hover: hover) {
+    .session-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; background: #ffffff; border: 1px solid transparent; box-shadow: var(--shadow-border); border-radius: 18px; color: inherit; transition: transform 160ms var(--ease-out), box-shadow 160ms ease; }
+    @media (hover: hover) and (pointer: fine) {
       .session-card:hover { transform: translateY(-1px); box-shadow: var(--shadow-border-hover); }
     }
     .session-info { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -206,31 +216,42 @@ export async function getUserIndex(
     .badge[data-state="live"] { background: #ecfdf5; color: #059669; }
     .badge[data-state="stopped"], .badge[data-state="stale"] { background: #fffbeb; color: #d97706; }
     .badge[data-state="error"] { background: #fef2f2; color: #dc2626; }
-    .open-pill { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; padding-block: 6px; padding-inline-start: 14px; padding-inline-end: 12px; border-radius: 9999px; border: 1px solid transparent; background: #111827; color: #ffffff; font-size: 12px; font-weight: 500; text-decoration: none; -webkit-tap-highlight-color: transparent; transition: opacity 140ms ease; }
-    @media (hover: hover) {
+    .open-pill { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; padding-block: 6px; padding-inline-start: 14px; padding-inline-end: 12px; border-radius: 9999px; border: 1px solid transparent; background: #111827; color: #ffffff; font-size: 12px; font-weight: 500; text-decoration: none; -webkit-tap-highlight-color: transparent; transition: opacity 140ms ease, transform 140ms var(--ease-out); }
+    @media (hover: hover) and (pointer: fine) {
       .open-pill:hover { opacity: 0.9; }
     }
+    .open-pill:active { transform: scale(0.97); }
     .card-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-    .remove-pill { padding: 6px 12px; border-radius: 9999px; background: #ffffff; color: #dc2626; border: 1px solid transparent; box-shadow: 0 0 0 1px oklch(0.55 0.22 25 / 0.22); font-size: 12px; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color 140ms ease, box-shadow 140ms ease; }
-    @media (hover: hover) {
+    .remove-pill { padding: 6px 12px; border-radius: 9999px; background: #ffffff; color: #dc2626; border: 1px solid transparent; box-shadow: 0 0 0 1px oklch(0.55 0.22 25 / 0.22); font-size: 12px; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color 140ms ease, box-shadow 140ms ease, transform 140ms var(--ease-out); }
+    @media (hover: hover) and (pointer: fine) {
       .remove-pill:hover { background: #fef2f2; box-shadow: 0 0 0 1px oklch(0.55 0.22 25 / 0.4); }
     }
+    .remove-pill:not(:disabled):active { transform: scale(0.97); }
     .remove-pill:disabled, ui-button[data-pending] .remove-pill { opacity: 0.55; cursor: not-allowed; }
     ui-button:not([data-pending]) [data-show="pending"],
     ui-button[data-pending] [data-show="idle"] { display: none; }
-    .dialog-backdrop { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.4); backdrop-filter: blur(2px); z-index: 9998; transition: opacity 150ms ease; }
-    .dialog-backdrop[data-starting-style], .dialog-backdrop[data-ending-style] { opacity: 0; }
-    .dialog-content { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(1); width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; background: #ffffff; border: 1px solid transparent; border-radius: 22px; padding: 18px; box-shadow: 0 0 0 1px oklch(0 0 0 / 0.06), 0 20px 48px oklch(0 0 0 / 0.18); z-index: 9999; display: flex; flex-direction: column; gap: 10px; transition: opacity 160ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1); }
-    .dialog-content[data-starting-style], .dialog-content[data-ending-style] { opacity: 0; transform: translate(-50%, -48%) scale(0.96); }
+    .dialog-backdrop { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.4); backdrop-filter: blur(2px); z-index: 9998; transition: opacity 160ms var(--ease-out); }
+    .dialog-backdrop[data-starting-style] { opacity: 0; }
+    .dialog-backdrop[data-ending-style] { opacity: 0; transition-duration: 120ms; }
+    .dialog-content { position: fixed; top: 50%; left: 50%; transform-origin: center; transform: translate(-50%, -50%) scale(1); width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; background: #ffffff; border: 1px solid transparent; border-radius: 22px; padding: 18px; box-shadow: 0 0 0 1px oklch(0 0 0 / 0.06), 0 20px 48px oklch(0 0 0 / 0.18); z-index: 9999; display: flex; flex-direction: column; gap: 10px; transition: opacity 200ms var(--ease-out), transform 220ms var(--ease-out); }
+    .dialog-content[data-starting-style] { opacity: 0; transform: translate(-50%, -48%) scale(0.95); }
+    .dialog-content[data-ending-style] { opacity: 0; transform: translate(-50%, -49%) scale(0.96); transition-duration: 140ms; }
     .dialog-title { font-size: 15px; font-weight: 600; color: #111827; margin: 0; }
     .dialog-desc { font-size: 13px; color: #6b7280; margin: 0; line-height: 1.5; }
     .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
-    .dialog-cancel { padding: 6px 14px; border-radius: 9999px; background: #f3f4f6; color: #111827; border: 1px solid transparent; font-size: 12px; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-    .dialog-confirm { padding: 6px 14px; border-radius: 9999px; background: #dc2626; color: #ffffff; border: 1px solid transparent; font-size: 12px; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .dialog-cancel { padding: 6px 14px; border-radius: 9999px; background: #f3f4f6; color: #111827; border: 1px solid transparent; font-size: 12px; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform 140ms var(--ease-out), background-color 140ms ease; }
+    .dialog-confirm { padding: 6px 14px; border-radius: 9999px; background: #dc2626; color: #ffffff; border: 1px solid transparent; font-size: 12px; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform 140ms var(--ease-out), opacity 140ms ease; }
+    .dialog-cancel:active, .dialog-confirm:active { transform: scale(0.97); }
     .section-bar { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px 2px; }
-    .clear-btn { background: transparent; border: 1px solid transparent; color: #6b7280; font-size: 12px; font-weight: 500; cursor: pointer; padding: 3px 8px; border-radius: 9999px; -webkit-tap-highlight-color: transparent; }
-    @media (hover: hover) {
+    .clear-btn { background: transparent; border: 1px solid transparent; color: #6b7280; font-size: 12px; font-weight: 500; cursor: pointer; padding: 3px 8px; border-radius: 9999px; -webkit-tap-highlight-color: transparent; transition: color 140ms ease, background-color 140ms ease, transform 140ms var(--ease-out); }
+    @media (hover: hover) and (pointer: fine) {
       .clear-btn:hover { color: #dc2626; background: #fef2f2; }
+    }
+    .clear-btn:active { transform: scale(0.97); }
+    @media (prefers-reduced-motion: reduce) {
+      .session-card, .open-pill, .remove-pill, .dialog-backdrop, .dialog-content, .dialog-cancel, .dialog-confirm, .clear-btn { transition: opacity 150ms ease; }
+      .session-card:hover, .open-pill:active, .remove-pill:active, .dialog-cancel:active, .dialog-confirm:active, .clear-btn:active { transform: none; }
+      .dialog-content[data-starting-style], .dialog-content[data-ending-style] { transform: translate(-50%, -50%); }
     }
     .empty { background: #ffffff; border: 1px solid transparent; box-shadow: var(--shadow-border); border-radius: 20px; padding: 24px; }
     .empty-title { font-size: 15px; font-weight: 600; margin-bottom: 6px; }

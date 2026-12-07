@@ -207,6 +207,7 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       font-size: 12px;
       color: #111827;
+      --ease-out: cubic-bezier(0.23, 1, 0.3, 1);
       --portal-ring:
         0px 0px 0px 1px oklch(0 0 0 / 0.06),
         0px 1px 2px -1px oklch(0 0 0 / 0.06),
@@ -233,13 +234,17 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
       flex-direction: column;
       gap: 10px;
       transform-origin: var(--transform-origin, bottom right);
-      transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
-                  transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+      transition: opacity 200ms var(--ease-out),
+                  transform 220ms var(--ease-out);
     }
-    .portal-modal[data-starting-style],
+    .portal-modal[data-starting-style] {
+      opacity: 0;
+      transform: translateY(6px) scale(0.95);
+    }
     .portal-modal[data-ending-style] {
       opacity: 0;
-      transform: translateY(8px) scale(0.96);
+      transform: translateY(4px) scale(0.96);
+      transition-duration: 140ms;
     }
     .portal-modal-header {
       display: flex;
@@ -278,13 +283,16 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
       justify-content: center;
       flex-shrink: 0;
       -webkit-tap-highlight-color: transparent;
-      transition: background-color 140ms ease, color 140ms ease;
+      transition: background-color 140ms ease, color 140ms ease, transform 140ms var(--ease-out);
     }
-    @media (hover: hover) {
+    @media (hover: hover) and (pointer: fine) {
       .portal-close:hover {
         background: #e5e7eb;
         color: #111827;
       }
+    }
+    .portal-close:active {
+      transform: scale(0.95);
     }
     .portal-status-row {
       display: flex;
@@ -313,9 +321,9 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
       cursor: pointer;
       text-align: center;
       -webkit-tap-highlight-color: transparent;
-      transition: background-color 140ms ease, box-shadow 140ms ease, color 140ms ease, transform 120ms ease;
+      transition: background-color 140ms ease, box-shadow 140ms ease, color 140ms ease, transform 140ms var(--ease-out);
     }
-    @media (hover: hover) {
+    @media (hover: hover) and (pointer: fine) {
       .portal-btn:hover {
         background: #f3f4f6;
         color: #111827;
@@ -360,9 +368,9 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
         0px 0px 0px 1px oklch(0 0 0 / 0.08),
         0px 8px 24px oklch(0 0 0 / 0.12),
         0px 1px 3px oklch(0 0 0 / 0.06);
-      transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms ease;
+      transition: transform 160ms var(--ease-out), box-shadow 160ms ease;
     }
-    @media (hover: hover) {
+    @media (hover: hover) and (pointer: fine) {
       .portal-fab:hover {
         transform: translateY(-1px);
         box-shadow:
@@ -373,6 +381,21 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
     }
     .portal-fab:active {
       transform: scale(0.97);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .portal-modal,
+      .portal-fab,
+      .portal-btn,
+      .portal-close {
+        transition: opacity 150ms ease;
+      }
+      .portal-modal[data-starting-style],
+      .portal-modal[data-ending-style],
+      .portal-fab:active,
+      .portal-btn:active,
+      .portal-close:active {
+        transform: none;
+      }
     }
     .portal-fab-dot {
       width: 7px;

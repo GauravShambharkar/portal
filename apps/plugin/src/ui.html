@@ -5,6 +5,7 @@
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     :root {
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
       --surface-bg: var(--figma-color-bg, #ffffff);
       --surface-card: var(--figma-color-bg-secondary, #f9fafb);
       --text-primary: var(--figma-color-text, #111827);
@@ -86,7 +87,7 @@
       border-radius: 9999px;
       border: 1.5px solid currentColor;
       border-top-color: transparent;
-      animation: portalSpin 0.7s linear infinite;
+      animation: portalSpin 0.55s linear infinite;
     }
     .badge[data-state="checking"] .dot { display: none; }
     .badge[data-state="checking"] .spinner { display: inline-block; }
@@ -126,7 +127,7 @@
       font-size: 12px;
       font-weight: 600;
       -webkit-tap-highlight-color: transparent;
-      transition: opacity 140ms ease, transform 120ms ease, box-shadow 140ms ease;
+      transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
     }
     button.secondary {
       flex: 0 0 auto;
@@ -137,12 +138,16 @@
       color: var(--text-primary);
       box-shadow: var(--shadow-ring);
     }
-    @media (hover: hover) {
+    @media (hover: hover) and (pointer: fine) {
       button:not(:disabled):hover { opacity: 0.92; }
       button.secondary:not(:disabled):hover {
         opacity: 1;
         box-shadow: var(--shadow-ring-hover);
       }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      button { transition: opacity 140ms ease; }
+      button:not(:disabled):active { transform: none; }
     }
     button:not(:disabled):active { transform: scale(0.97); }
     button:disabled,
