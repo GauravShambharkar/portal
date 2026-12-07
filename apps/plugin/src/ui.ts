@@ -113,8 +113,7 @@ function updateButtons() {
     startBtn.disabled = !(
       engineConnected &&
       currentSelection?.status === "ready" &&
-      !isStartingPreview &&
-      !activeSession
+      !isStartingPreview
     );
   }
   if (stopBtn) {
@@ -135,7 +134,6 @@ function finishStartPending() {
 async function startPreviewFlow() {
   if (
     isStartingPreview ||
-    activeSession ||
     !currentSelection ||
     currentSelection.status !== "ready" ||
     !currentSelection.rootId
