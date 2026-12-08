@@ -1464,7 +1464,17 @@
 
 .btn-danger:not([data-pending]) [data-show="pending"],
 .btn-danger[data-pending] [data-show="idle"] {
-  display: none;
+  opacity: 0;
+  filter: blur(2px);
+  pointer-events: none;
+}
+
+.btn-danger:not([data-pending]) [data-show="pending"] {
+  transform: translateY(4px) scale(0.96);
+}
+
+.btn-danger[data-pending] [data-show="idle"] {
+  transform: translateY(-4px) scale(0.96);
 }
 
 .btn-open {
