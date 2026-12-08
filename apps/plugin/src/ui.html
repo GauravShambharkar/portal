@@ -181,6 +181,41 @@
       width: 11px;
       height: 11px;
     }
+    .auth-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .id-input {
+      flex: 1;
+      min-width: 0;
+      padding: 5px 9px;
+      border-radius: 9999px;
+      border: 1px solid transparent;
+      background: var(--surface);
+      box-shadow: var(--ring);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 11px;
+      outline: none;
+    }
+    .id-input::placeholder {
+      color: var(--ink-muted);
+    }
+    .id-input:focus {
+      box-shadow: var(--ring-hover);
+    }
+    .locked-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .locked-status {
+      font-size: 11px;
+      font-weight: 500;
+      color: #059669;
+    }
     .meta-line {
       font-size: 11px;
       color: var(--ink-muted);
@@ -213,6 +248,23 @@
     <ui-button id="retry-ui-btn" pending-announcement="Checking connection">
       <button id="retry-connect" class="btn-ghost" type="button">Retry</button>
     </ui-button>
+  </div>
+
+  <div id="auth-panel" class="panel">
+    <span class="kicker">Account User ID</span>
+    <div id="auth-unlocked" class="auth-row">
+      <input id="userid-input" class="id-input" type="password" autocomplete="off" placeholder="Paste User ID from Portal..." />
+      <ui-button id="lock-user-ui-btn" pending-announcement="Verifying User ID">
+        <button id="lock-user-btn" class="btn-ghost" type="button">
+          <span data-show="idle">Lock</span>
+          <span data-show="pending">Checking...</span>
+        </button>
+      </ui-button>
+    </div>
+    <div id="auth-locked" class="locked-row" hidden>
+      <span id="locked-user-label" class="locked-status">User ID locked</span>
+      <button id="revoke-user-btn" class="btn-ghost" type="button">Revoke</button>
+    </div>
   </div>
 
   <div class="panel">

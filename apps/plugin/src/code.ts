@@ -8,39 +8,12 @@ let isExtracting = false;
 let pendingReextract = false;
 let documentChangeRegistered = false;
 
-function generateHexHash(byteLength: number): string {
-  const bytes = new Uint8Array(byteLength);
-  const cryptoObj =
-    typeof globalThis !== "undefined"
-      ? (globalThis as { crypto?: { getRandomValues?: (arr: Uint8Array) => Uint8Array } }).crypto
-      : undefined;
-
-  if (cryptoObj && typeof cryptoObj.getRandomValues === "function") {
-    cryptoObj.getRandomValues(bytes);
-  } else {
-    let seed = Date.now() ^ 0x9e3779b9;
-    for (let i = 0; i < byteLength; i++) {
-      seed ^= Math.floor(Math.random() * 0xffffffff);
-      seed = Math.imul(seed ^ (seed >>> 16), 0x85ebca6b);
-      bytes[i] = (seed >>> ((i % 4) * 8)) & 0xff;
-    }
-  }
-
-  let hex = "";
-  for (let i = 0; i < bytes.length; i++) {
-    hex += bytes[i].toString(16).padStart(2, "0");
-  }
-  return hex;
-}
-
-async function getOrCreatePortalUserId(): Promise<string> {
+async function getStoredPortalUserId(): Promise<string | null> {
   const existing = await figma.clientStorage.getAsync("portalUserId");
   if (typeof existing === "string" && /^u-[a-f0-9]{32,}$/.test(existing)) {
     return existing;
   }
-  const created = `u-${generateHexHash(32)}`;
-  await figma.clientStorage.setAsync("portalUserId", created);
-  return created;
+  return null;
 }
 
 function readSelectionSummary() {
@@ -172,6 +145,7 @@ figma.ui.onmessage = async (msg: {
   type: string;
   rootId?: string;
   height?: number;
+  userId?: string;
 }) => {
   if (msg.type === "ui.resize" && typeof msg.height === "number") {
     figma.ui.resize(264, Math.min(460, Math.max(180, Math.ceil(msg.height))));
@@ -179,7 +153,7 @@ figma.ui.onmessage = async (msg: {
   }
 
   if (msg.type === "plugin.init") {
-    const userId = await getOrCreatePortalUserId();
+    const userId = await getStoredPortalUserId();
     figma.ui.postMessage({
       type: "user.ready",
       userId,
@@ -188,6 +162,18 @@ figma.ui.onmessage = async (msg: {
       type: "selection.changed",
       selection: readSelectionSummary(),
     });
+    return;
+  }
+
+  if (msg.type === "user.save" && typeof msg.userId === "string") {
+    await figma.clientStorage.setAsync("portalUserId", msg.userId);
+    return;
+  }
+
+  if (msg.type === "user.revoke") {
+    activeRootId = null;
+    if (debounceTimer) clearTimeout(debounceTimer);
+    await figma.clientStorage.deleteAsync("portalUserId");
     return;
   }
 

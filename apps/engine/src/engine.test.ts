@@ -9,6 +9,7 @@ describe("Portal Engine API", () => {
     process.env.REDIS_URL = "";
     process.env.UPSTASH_REDIS_REST_URL = "";
     process.env.UPSTASH_REDIS_REST_TOKEN = "";
+    process.env.MONGODB_URI = "";
     const { createEngineApp } = await import("./app.js");
     const { server } = createEngineApp();
     await new Promise<void>((resolve) => {
@@ -30,11 +31,25 @@ describe("Portal Engine API", () => {
     const healthRes = await fetch(`${baseUrl}/health`);
     expect(healthRes.status).toBe(200);
 
+    const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Test User",
+        email: "test-engine@portal.local",
+      }),
+    });
+    expect(regRes.status).toBe(201);
+    const registered = (await regRes.json()) as {
+      data: { user: { userId: string } };
+    };
+    const registeredUserId = registered.data.user.userId;
+
     const createRes = await fetch(`${baseUrl}/api/sessions`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        userId: "u-testuser1",
+        userId: registeredUserId,
         rootId: "12:34",
         rootName: "Hero Section",
       }),
@@ -49,7 +64,7 @@ describe("Portal Engine API", () => {
       };
     };
     const { userId, sessionId, capabilityToken } = created.data;
-    expect(userId).toBe("u-testuser1");
+    expect(userId).toBe(registeredUserId);
     expect(created.data.previewUrl).toContain(`/preview/${sessionId}`);
 
     // Unauthorized snapshot must fail

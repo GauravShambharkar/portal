@@ -9,6 +9,7 @@ import {
 } from "@repo/shared";
 import { escapeHtml } from "@repo/renderer";
 import { envConfig } from "../../config/env.config.js";
+import { authService } from "../../services/auth/auth.service.js";
 import { sessionManager } from "../../services/session/sessionManager.service.js";
 
 const submitRevisionBodySchema = z.object({
@@ -127,7 +128,20 @@ export async function createSession(
   }
 
   try {
-    const session = await sessionManager.createSession(parsed.data);
+    if (!parsed.data.userId) {
+      next(new ApiError(401, "User ID is required. Register at Portal to get your User ID."));
+      return;
+    }
+    const registeredUser = await authService.getUserByUserId(parsed.data.userId);
+    if (!registeredUser) {
+      next(new ApiError(401, "Unregistered or revoked User ID. Please register first."));
+      return;
+    }
+
+    const session = await sessionManager.createSession({
+      ...parsed.data,
+      userId: registeredUser.userId,
+    });
     const hostHeader = req.get("host");
     const baseUrl =
       envConfig.PORTAL_PUBLIC_URL?.replace(/\/+$/, "") ??

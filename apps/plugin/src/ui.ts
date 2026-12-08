@@ -30,6 +30,13 @@ const selectionEl = document.getElementById("selection-info");
 const startBtn = document.getElementById("start-preview") as HTMLButtonElement | null;
 const stopBtn = document.getElementById("stop-preview") as HTMLButtonElement | null;
 const retryBtn = document.getElementById("retry-connect") as HTMLButtonElement | null;
+const authUnlockedEl = document.getElementById("auth-unlocked");
+const authLockedEl = document.getElementById("auth-locked");
+const userIdInputEl = document.getElementById("userid-input") as HTMLInputElement | null;
+const lockUserUiBtn = document.getElementById("lock-user-ui-btn");
+const lockUserBtn = document.getElementById("lock-user-btn") as HTMLButtonElement | null;
+const revokeUserBtn = document.getElementById("revoke-user-btn") as HTMLButtonElement | null;
+const lockedUserLabelEl = document.getElementById("locked-user-label");
 const previewLinkBox = document.getElementById("preview-link-box");
 const previewLinkEl = document.getElementById("preview-link") as HTMLAnchorElement | null;
 const syncStatusEl = document.getElementById("sync-status");
@@ -108,10 +115,20 @@ async function checkEngineHealth() {
   }
 }
 
+function renderUserLockState() {
+  const hasUser = Boolean(portalUserId);
+  if (authUnlockedEl) authUnlockedEl.hidden = hasUser;
+  if (authLockedEl) authLockedEl.hidden = !hasUser;
+  if (lockedUserLabelEl && portalUserId) {
+    lockedUserLabelEl.textContent = `Locked · ${portalUserId.slice(0, 8)}…${portalUserId.slice(-4)}`;
+  }
+}
+
 function updateButtons() {
   if (startBtn) {
     startBtn.disabled = !(
       engineConnected &&
+      Boolean(portalUserId) &&
       currentSelection?.status === "ready" &&
       !isStartingPreview
     );
@@ -119,6 +136,51 @@ function updateButtons() {
   if (stopBtn) {
     stopBtn.hidden = !activeSession;
   }
+}
+
+async function verifyAndLockUserId() {
+  const candidate = userIdInputEl?.value.trim() ?? "";
+  if (!candidate) {
+    setSyncStatus("Paste your registered User ID from Portal first.");
+    return;
+  }
+  if (!/^u-[a-f0-9]{32,}$/.test(candidate)) {
+    setSyncStatus("Invalid User ID format. Copy it from your Portal profile.");
+    return;
+  }
+
+  try {
+    setSyncStatus("Verifying User ID...");
+    const res = await fetch(
+      `${ENGINE_URL}/api/users/${encodeURIComponent(candidate)}`,
+    );
+    if (!res.ok) {
+      setSyncStatus("Unregistered or invalid User ID. Register at Portal first.");
+      return;
+    }
+    portalUserId = candidate;
+    if (userIdInputEl) userIdInputEl.value = "";
+    parent.postMessage(
+      { pluginMessage: { type: "user.save", userId: candidate } },
+      "*",
+    );
+    renderUserLockState();
+    updateButtons();
+    setSyncStatus("User ID locked · Ready to preview");
+  } catch {
+    setSyncStatus("Failed to verify User ID with engine.");
+  }
+}
+
+function revokeLockedUserId() {
+  if (activeSession) {
+    void stopPreviewFlow();
+  }
+  portalUserId = undefined;
+  parent.postMessage({ pluginMessage: { type: "user.revoke" } }, "*");
+  renderUserLockState();
+  updateButtons();
+  setSyncStatus("User ID revoked · Enter a valid User ID");
 }
 
 function finishStartPending() {
@@ -348,12 +410,27 @@ retryUiBtn?.addEventListener("action", (event) => {
   custom.detail?.waitUntil?.(p);
 });
 
+lockUserUiBtn?.addEventListener("action", (event) => {
+  const custom = event as CustomEvent<{ waitUntil?: (p: Promise<unknown>) => void }>;
+  const p = verifyAndLockUserId();
+  custom.detail?.waitUntil?.(p);
+});
+
+revokeUserBtn?.addEventListener("click", () => {
+  revokeLockedUserId();
+});
+
 window.onmessage = (event: MessageEvent) => {
   const msg = event.data?.pluginMessage;
   if (!msg) return;
 
-  if (msg.type === "user.ready" && typeof msg.userId === "string") {
-    portalUserId = msg.userId;
+  if (msg.type === "user.ready") {
+    portalUserId = typeof msg.userId === "string" ? msg.userId : undefined;
+    renderUserLockState();
+    updateButtons();
+    if (!portalUserId) {
+      setSyncStatus("Enter your registered User ID to start");
+    }
     return;
   }
 
