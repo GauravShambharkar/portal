@@ -28,18 +28,18 @@ export default function UserNotFound() {
 
       <header className="workspace-head">
         <div>
-          <span className="eyebrow">Workspace Not Found</span>
-          <h1 style={{ marginTop: 10 }}>Invalid or unknown User ID.</h1>
-          <p className="workspace-sub">
+          <span className="">Workspace Not Found</span>
+          <h1 style={{ marginTop: 10 }}>Invalid User ID.</h1>
+          {/* <p className="workspace-sub">
             Each Figma Desktop installation uses a private hashed workspace ID
             (for example <code>/u-&lt;hash&gt;</code>).
-          </p>
+          </p> */}
         </div>
       </header>
 
       <EmptyState
-        title="No Workspace Found"
-        description="This workspace ID is invalid or doesn't exist yet. Launch the Portal plugin in Figma Desktop to generate your private workspace URL."
+        title="Wrong or Unknown User ID"
+        description="This workspace ID is invalid or doesn't exist. Launch the Portal plugin in Figma Desktop to generate your private workspace URL."
         primaryHref="/"
         primaryLabel="Back to Setup Guide"
         secondaryHref="/manifest.json"

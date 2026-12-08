@@ -47,7 +47,7 @@ export default async function UserWorkspaceRoute({
 }) {
   const { userId: rawUserId } = await params;
   const parsed = userIdSchema.safeParse(rawUserId);
-  if (!parsed.success) {
+  if (!parsed.success || !/^u-[a-f0-9]{32,}$/.test(parsed.data)) {
     notFound();
   }
 
