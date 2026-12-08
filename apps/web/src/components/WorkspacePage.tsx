@@ -78,7 +78,8 @@ export function WorkspacePage({
   };
 
   return (
-    <div className="page page-workspace">
+    <div className="landing-shell">
+      <div className="page">
       <nav className="nav" aria-label="Workspace">
         <Link className="brand" href="/">
           <span className="brand-mark" aria-hidden="true">
@@ -116,7 +117,7 @@ export function WorkspacePage({
 
       <header className="workspace-head">
         <div>
-          <span className="eyebrow">Private Workspace</span>
+          <span className="">Private Workspace</span>
           <h1 style={{ marginTop: 10 }}>Your Preview Sessions</h1>
           <div style={{ marginTop: 10 }}>
             <Button
@@ -281,6 +282,7 @@ export function WorkspacePage({
           </div>
         </section>
       )}
+      </div>
     </div>
   );
 }

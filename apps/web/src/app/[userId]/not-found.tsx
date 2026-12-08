@@ -4,7 +4,8 @@ import "../portal-ui.css";
 
 export default function UserNotFound() {
   return (
-    <div className="page page-workspace">
+    <div className="landing-shell">
+      <div className="page page-workspace">
       <nav className="nav" aria-label="Primary">
         <Link className="brand" href="/">
           <span className="brand-mark" aria-hidden="true">
@@ -44,6 +45,7 @@ export default function UserNotFound() {
         secondaryHref="/manifest.json"
         secondaryLabel="Download manifest.json"
       />
+      </div>
     </div>
   );
 }

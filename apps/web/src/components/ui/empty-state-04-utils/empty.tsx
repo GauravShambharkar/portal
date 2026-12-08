@@ -8,7 +8,7 @@ export function Empty({
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-1 flex-col items-center justify-center gap-6 rounded-[12px] bg-white p-6 text-center shadow-[var(--ring)] md:p-10",
+        "flex min-w-0 flex-1 flex-col items-center justify-center gap-6 p-4 text-center md:p-6",
         className,
       )}
       {...props}
@@ -38,7 +38,7 @@ export function EmptyTitle({
   return (
     <h2
       className={cn(
-        "m-0 text-[18px] font-semibold tracking-[-0.025em] text-[#111827]",
+        "m-0 text-[18px] font-semibold tracking-[-0.025em] text-white",
         className,
       )}
       {...props}
@@ -53,7 +53,7 @@ export function EmptyDescription({
   return (
     <p
       className={cn(
-        "m-0 text-[13px] leading-[1.55] text-[#6b7280]",
+        "m-0 text-[13px] leading-[1.55] text-white/70",
         className,
       )}
       {...props}

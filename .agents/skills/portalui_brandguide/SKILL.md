@@ -9,11 +9,17 @@ This guide captures the visual language and interaction standards of **Portal** 
 
 ## 1. Color Tokens & Surfaces
 
-- **Background (`--bg`)**: `#ffffff` (pure crisp canvas)
-- **Surface (`--surface`)**: `#f7f7f8` (outer workbench containers, subtle pills, kbd/code chips)
-- **Primary Ink (`--ink`)**: `#111827` (headings, primary pills, primary CTAs)
-- **Secondary Ink (`--ink-secondary`)**: `#4b5563` (body copy, descriptions)
-- **Muted Ink (`--ink-muted`)**: `#6b7280` (eyebrows, metadata, timestamps, tabular stats)
+- **Landing Shell Canvas (`.landing-shell`)**:
+  - Base: `#0b1424`
+  - Ambient Radial + Vertical Gradient:
+    - `radial-gradient(ellipse 80% 45% at 50% 0%, rgba(29, 58, 138, 0.55), transparent 70%)`
+    - `radial-gradient(ellipse 65% 40% at 85% 45%, rgba(29, 58, 138, 0.35), transparent 70%)`
+    - `linear-gradient(180deg, #0b1424 0%, #102046 38%, #1d3a8a 72%, #0b1424 100%)`
+  - Primary Ink on `.landing-shell`: `#ffffff`
+  - Secondary Ink on `.landing-shell`: `rgba(255, 255, 255, 0.72)`
+  - Muted Ink on `.landing-shell`: `rgba(255, 255, 255, 0.6)`–`0.68`
+  - Glass Surfaces & Rings: `rgba(255, 255, 255, 0.05)`–`0.08` fill with `0 0 0 1px rgba(255, 255, 255, 0.12)`–`0.14` hairline ring (hover `0.14` fill / `0.24` ring)
+  - Primary CTA inside `.landing-shell`: `#ffffff` fill with `#0b1424` text
 - **Matte Gradient Black (Status / Live Pill)**:
   - Background: `linear-gradient(180deg, #262629 0%, #111827 100%)`
   - Text: `#f9fafb`
