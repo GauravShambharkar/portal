@@ -37,6 +37,10 @@ const nextConfig = {
         destination: `${engineUrl}/assets/:path*`,
       },
       {
+        source: "/preview/:path*",
+        destination: `${engineUrl}/preview/:path*`,
+      },
+      {
         source: "/:userId/preview/:path*",
         destination: `${engineUrl}/:userId/preview/:path*`,
       },

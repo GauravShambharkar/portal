@@ -1,15 +1,12 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button } from "@ui-sdk/react/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverDescription,
-  PopoverTitle,
-  PopoverTrigger,
-} from "@ui-sdk/react/popover";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
+import { useAuthStore } from "@/store/useAuthStore";
+import { ProfileMenuModal } from "./ProfileMenuModal";
 import { BorderBeam } from "./ui/border-beam";
 import {
   ChecklistVisual,
@@ -24,9 +21,31 @@ interface LandingPageProps {
   liveUrl: string | null;
 }
 
-export function LandingPage({ liveUrl }: LandingPageProps) {
+export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
+  const router = useRouter();
+  const user = useAuthStore((s) => s.user);
+  const hydrate = useAuthStore((s) => s.hydrate);
+  const clearSession = useAuthStore((s) => s.clearSession);
+
+  useEffect(() => {
+    void hydrate();
+  }, [hydrate]);
+
+  const handleLogout = async () => {
+    await clearSession();
+  };
+
   const handleDownloadManifest = async () => {
-    const res = await fetch("/manifest.json");
+    if (!user) {
+      router.push("/login?next=download");
+      return;
+    }
+    const res = await fetch("/download-manifest", { credentials: "include" });
+    if (res.status === 401) {
+      await clearSession();
+      router.push("/login?next=download");
+      return;
+    }
     if (!res.ok) {
       throw new Error("Failed to download manifest.json");
     }
@@ -40,14 +59,6 @@ export function LandingPage({ liveUrl }: LandingPageProps) {
     link.remove();
     URL.revokeObjectURL(url);
     await new Promise((resolve) => setTimeout(resolve, 900));
-  };
-
-  const handleCopyLiveUrl = async () => {
-    if (!liveUrl) return;
-    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(liveUrl);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 1200));
   };
 
   return (
@@ -68,25 +79,23 @@ export function LandingPage({ liveUrl }: LandingPageProps) {
         </Link>
 
         <div className="nav-right">
-          <span className="pill-status">
-            <span>Live Engine</span>
-          </span>
-          <Popover>
-            <PopoverTrigger className="btn-ghost" type="button">
-              Privacy
-            </PopoverTrigger>
-            <PopoverContent className="popover-panel" side="bottom" align="end">
-              <PopoverTitle className="popover-title">
-                Isolated Workspaces
-              </PopoverTitle>
-              <PopoverDescription className="popover-desc">
-                Each Figma Desktop installation generates a random{" "}
-                <code>userId</code> stored locally. Previews are served at{" "}
-                <code>/{"{userId}"}/preview/{"{sessionId}"}</code> and never
-                listed publicly.
-              </PopoverDescription>
-            </PopoverContent>
-          </Popover>
+          {user ? (
+            <>
+              <Link className="btn-ghost" href="/sessions">
+                Sessions
+              </Link>
+              <ProfileMenuModal user={user} />
+            </>
+          ) : (
+            <>
+              <Link className="btn-ghost" href="/login">
+                Log in
+              </Link>
+              <Link className="btn-primary" href="/register">
+                Sign up
+              </Link>
+            </>
+          )}
         </div>
       </nav>
 
@@ -158,61 +167,6 @@ export function LandingPage({ liveUrl }: LandingPageProps) {
               </span>
             </Button>
           </BorderBeam>
-
-          {liveUrl ? (
-            <Button
-              className="host-copy-btn"
-              pendingAnnouncement="Copied live URL"
-              onClick={handleCopyLiveUrl}
-            >
-              <span className="btn-label-stack">
-                <span data-show="idle">{liveUrl}</span>
-                <span data-show="pending">Copied URL</span>
-              </span>
-              <span className="btn-icon-stack" aria-hidden="true">
-                <svg
-                  data-show="idle"
-                  width="13"
-                  height="13"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <rect
-                    x="5"
-                    y="5"
-                    width="8.5"
-                    height="8.5"
-                    rx="2"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                  <path
-                    d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2H3.5A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                </svg>
-                <svg
-                  data-show="pending"
-                  width="13"
-                  height="13"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path
-                    d="M3.5 8.5 6.5 11.5 12.5 4.5"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                </svg>
-              </span>
-            </Button>
-          ) : null}
         </div>
       </section>
 

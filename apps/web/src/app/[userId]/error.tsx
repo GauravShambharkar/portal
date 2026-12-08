@@ -26,14 +26,6 @@ export default function WorkspaceError({
           </span>
           <span className="brand-title">Portal</span>
         </Link>
-        <div className="nav-right">
-          <span className="pill-status">
-            <span>Live Engine</span>
-          </span>
-          <button type="button" className="btn-ghost" onClick={() => reset()}>
-            Retry
-          </button>
-        </div>
       </nav>
 
       <EmptyState
@@ -41,7 +33,7 @@ export default function WorkspaceError({
         description="We couldn't load sessions for this workspace right now. Make sure the Portal engine is reachable and try again."
         primaryHref="/"
         primaryLabel="Back to Home"
-        secondaryHref="/manifest.json"
+        secondaryHref="/download-manifest"
         secondaryLabel="Download manifest.json"
       />
       </div>

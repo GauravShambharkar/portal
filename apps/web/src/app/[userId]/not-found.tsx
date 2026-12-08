@@ -19,11 +19,6 @@ export default function UserNotFound() {
           </span>
           <span className="brand-title">Portal</span>
         </Link>
-        <div className="nav-right">
-          <span className="pill-status">
-            <span>Live Engine</span>
-          </span>
-        </div>
       </nav>
 
       <header className="workspace-head">
@@ -42,7 +37,7 @@ export default function UserNotFound() {
         description="This workspace ID is invalid or doesn't exist. Launch the Portal plugin in Figma Desktop to generate your private workspace URL."
         primaryHref="/"
         primaryLabel="Back to Setup Guide"
-        secondaryHref="/manifest.json"
+        secondaryHref="/download-manifest"
         secondaryLabel="Download manifest.json"
       />
       </div>

@@ -1,11 +1,7 @@
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { userIdSchema } from "@repo/shared";
-import {
-  WorkspacePage,
-  type WorkspaceSessionItem,
-} from "@/components/WorkspacePage";
-import "../portal-ui.css";
+import { type WorkspaceUserRecord } from "@/components/WorkspacePage";
 
 export const dynamic = "force-dynamic";
 
@@ -22,21 +18,22 @@ function getEngineUrl(): string {
   ).replace(/\/+$/, "");
 }
 
-async function fetchUserSessions(
-  userId: string,
-): Promise<WorkspaceSessionItem[]> {
+async function fetchAuthenticatedUser(
+  cookieHeader: string,
+): Promise<WorkspaceUserRecord | null> {
+  if (!cookieHeader) return null;
   try {
-    const res = await fetch(
-      `${getEngineUrl()}/api/users/${encodeURIComponent(userId)}/sessions`,
-      { cache: "no-store" },
-    );
-    if (!res.ok) return [];
+    const res = await fetch(`${getEngineUrl()}/api/auth/me`, {
+      headers: { cookie: cookieHeader },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
     const body = (await res.json()) as {
-      data?: { sessions?: WorkspaceSessionItem[] };
+      data?: { user?: WorkspaceUserRecord };
     };
-    return Array.isArray(body?.data?.sessions) ? body.data.sessions : [];
+    return body?.data?.user ?? null;
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -51,21 +48,13 @@ export default async function UserWorkspaceRoute({
     notFound();
   }
 
-  const userId = parsed.data;
   const hdrs = await headers();
-  const host = hdrs.get("x-forwarded-host") || hdrs.get("host");
-  const proto = hdrs.get("x-forwarded-proto") || "http";
-  const displayHost =
-    process.env.PORTAL_PUBLIC_URL?.replace(/\/+$/, "") ||
-    (host ? `${proto}://${host}` : "http://127.0.0.1:3000");
+  const cookieHeader = hdrs.get("cookie") || "";
+  const authUser = await fetchAuthenticatedUser(cookieHeader);
 
-  const sessions = await fetchUserSessions(userId);
+  if (!authUser) {
+    redirect("/login?next=/sessions");
+  }
 
-  return (
-    <WorkspacePage
-      userId={userId}
-      displayHost={displayHost}
-      initialSessions={sessions}
-    />
-  );
+  redirect("/sessions");
 }

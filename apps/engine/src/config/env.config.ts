@@ -35,6 +35,10 @@ const envSchema = z.object({
   REDIS_URL: z.string().min(1).optional(),
   UPSTASH_REDIS_REST_URL: z.string().url().optional(),
   UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
+  MONGODB_URI: z.string().min(1).optional(),
+  PORTAL_AUTH_SECRET: z.string().min(1).optional(),
+  RESEND_API_KEY: z.string().min(1).optional(),
+  RESEND_FROM: z.string().min(1).optional(),
 });
 
 const parsed = envSchema.safeParse({
@@ -45,6 +49,10 @@ const parsed = envSchema.safeParse({
   REDIS_URL: redisTcpUrl,
   UPSTASH_REDIS_REST_URL: redisUrl,
   UPSTASH_REDIS_REST_TOKEN: redisToken,
+  MONGODB_URI: process.env.MONGODB_URI || undefined,
+  PORTAL_AUTH_SECRET: process.env.PORTAL_AUTH_SECRET || undefined,
+  RESEND_API_KEY: process.env.RESEND_API_KEY || undefined,
+  RESEND_FROM: process.env.RESEND_FROM || undefined,
 });
 
 if (!parsed.success) {

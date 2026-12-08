@@ -19,6 +19,21 @@ import {
   submitRevision,
   uploadAsset,
 } from "./controllers/session/session.controller.js";
+import {
+  getCurrentUser,
+  loginUser,
+  logoutUser,
+  registerUser,
+  sendVerificationCode,
+  verifyEmailAndSignIn,
+} from "./controllers/auth/auth.controller.js";
+import {
+  createUserRecord,
+  deleteUserRecord,
+  getUserRecord,
+  listUserRecords,
+  updateUserRecord,
+} from "./controllers/user/user.controller.js";
 import { wsHub } from "./services/realtime/wsHub.service.js";
 
 export function createEngineApp() {
@@ -48,7 +63,7 @@ export function createEngineApp() {
         }
         callback(new Error("Origin not allowed by Portal engine CORS"));
       },
-      credentials: false,
+      credentials: true,
     })(req, res, next);
   });
 
@@ -56,6 +71,17 @@ export function createEngineApp() {
 
   app.get("/", getIndex);
   app.get(endpoints.system.health, getHealth);
+  app.post(endpoints.auth.sendVerification, sendVerificationCode);
+  app.post(endpoints.auth.verifyEmail, verifyEmailAndSignIn);
+  app.post(endpoints.auth.register, registerUser);
+  app.post(endpoints.auth.login, loginUser);
+  app.get(endpoints.auth.me, getCurrentUser);
+  app.post(endpoints.auth.logout, logoutUser);
+  app.get(endpoints.users.list, listUserRecords);
+  app.post(endpoints.users.create, createUserRecord);
+  app.get(endpoints.users.get, getUserRecord);
+  app.patch(endpoints.users.update, updateUserRecord);
+  app.delete(endpoints.users.delete, deleteUserRecord);
   app.post(endpoints.session.create, createSession);
   app.get(endpoints.session.listByUser, listUserSessions);
   app.get(endpoints.session.get, getSessionStatus);
@@ -66,6 +92,7 @@ export function createEngineApp() {
   app.post(endpoints.session.stop, requireSessionToken, stopSession);
   app.get(endpoints.preview.asset, serveAsset);
   app.get(endpoints.preview.page, servePreview);
+  app.get(endpoints.preview.userPage, servePreview);
   app.get(endpoints.preview.userIndex, getUserIndex);
 
   app.use(errorHandler);

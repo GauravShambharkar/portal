@@ -20,6 +20,7 @@ This guide captures the visual language and interaction standards of **Portal** 
   - Muted Ink on `.landing-shell`: `rgba(255, 255, 255, 0.6)`–`0.68`
   - Glass Surfaces & Rings: `rgba(255, 255, 255, 0.05)`–`0.08` fill with `0 0 0 1px rgba(255, 255, 255, 0.12)`–`0.14` hairline ring (hover `0.14` fill / `0.24` ring)
   - Primary CTA inside `.landing-shell`: `#ffffff` fill with `#0b1424` text
+  - Scrollbars: `8px` thin pill thumb (`rgba(255, 255, 255, 0.2)`, hover `0.36`) inset with `2px solid #0b1424` on a `#0b1424` track (`scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.22) #0b1424`)
 - **Matte Gradient Black (Status / Live Pill)**:
   - Background: `linear-gradient(180deg, #262629 0%, #111827 100%)`
   - Text: `#f9fafb`

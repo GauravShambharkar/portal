@@ -144,7 +144,7 @@ export async function createSession(
         {
           userId: session.userId,
           sessionId: session.sessionId,
-          previewUrl: `${baseUrl}/${session.userId}/preview/${session.sessionId}`,
+          previewUrl: `${baseUrl}/preview/${session.sessionId}`,
           dashboardUrl: `${baseUrl}/${session.userId}`,
           wsUrl: `${wsBaseUrl}/ws?sessionId=${session.sessionId}`,
           capabilityToken: session.capabilityToken,
@@ -292,9 +292,11 @@ export async function servePreview(
   res: Response,
   next: NextFunction,
 ): Promise<void> {
-  const userParsed = userIdSchema.safeParse(req.params.userId);
+  const userParsed = req.params.userId
+    ? userIdSchema.safeParse(req.params.userId)
+    : null;
   const idParsed = sessionIdSchema.safeParse(req.params.id);
-  if (!userParsed.success || !idParsed.success) {
+  if ((userParsed && !userParsed.success) || !idParsed.success) {
     next(new ApiError(400, "Invalid preview URL"));
     return;
   }
@@ -302,7 +304,7 @@ export async function servePreview(
   try {
     const html = await sessionManager.getPreviewHtml(
       idParsed.data,
-      userParsed.data,
+      userParsed?.data,
     );
     res
       .status(200)

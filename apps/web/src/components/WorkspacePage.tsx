@@ -2,14 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { ArrowUpRight, Trash2 } from "lucide-react";
 import { Button } from "@ui-sdk/react/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverDescription,
-  PopoverTitle,
-  PopoverTrigger,
-} from "@ui-sdk/react/popover";
+import { ProfileMenuModal } from "@/components/ProfileMenuModal";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -32,27 +27,32 @@ export interface WorkspaceSessionItem {
   updatedAt: string;
 }
 
+export interface WorkspaceUserRecord {
+  userId: string;
+  name: string;
+  email: string;
+  verified?: boolean;
+}
+
 interface WorkspacePageProps {
   userId: string;
   displayHost: string;
   initialSessions: WorkspaceSessionItem[];
+  dbUser?: WorkspaceUserRecord | null;
 }
 
 export function WorkspacePage({
   userId,
-  displayHost,
   initialSessions,
+  dbUser = null,
 }: WorkspacePageProps) {
   const [sessions, setSessions] =
     useState<WorkspaceSessionItem[]>(initialSessions);
 
-  const workspaceUrl = `${displayHost}/${userId}`;
-
-  const handleCopyWorkspaceUrl = async () => {
-    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(workspaceUrl);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 1200));
+  const profileUser = {
+    userId: dbUser?.userId ?? userId,
+    name: dbUser?.name ?? "Portal User",
+    email: dbUser?.email ?? "",
   };
 
   const handleRemoveSession = async (sessionId: string) => {
@@ -80,208 +80,133 @@ export function WorkspacePage({
   return (
     <div className="landing-shell">
       <div className="page">
-      <nav className="nav" aria-label="Workspace">
-        <Link className="brand" href="/">
-          <span className="brand-mark" aria-hidden="true">
-            <img
-              src="/logo.jpg"
-              alt=""
-              className="brand-logo"
-              width={28}
-              height={28}
-            />
-          </span>
-          <span className="brand-title">Portal</span>
-        </Link>
-        <div className="nav-right">
-          <span className="pill-status">
-            <span>Workspace Active</span>
-          </span>
-          <Popover>
-            <PopoverTrigger className="btn-ghost" type="button">
-              Privacy
-            </PopoverTrigger>
-            <PopoverContent className="popover-panel" side="bottom" align="end">
-              <PopoverTitle className="popover-title">
-                Isolated Workspace
-              </PopoverTitle>
-              <PopoverDescription className="popover-desc">
-                Sessions under <code>{userId.slice(0, 14)}&hellip;</code> are
-                private to this URL and automatically expire from Redis after 24
-                hours.
-              </PopoverDescription>
-            </PopoverContent>
-          </Popover>
-        </div>
-      </nav>
-
-      <header className="workspace-head">
-        <div>
-          <span className="">Private Workspace</span>
-          <h1 style={{ marginTop: 10 }}>Your Preview Sessions</h1>
-          <div style={{ marginTop: 10 }}>
-            <Button
-              className="host-copy-btn"
-              pendingAnnouncement="Copied workspace URL"
-              onClick={handleCopyWorkspaceUrl}
-              title={workspaceUrl}
-            >
-              <span className="btn-label-stack">
-                <span data-show="idle">
-                  {displayHost}/{userId.slice(0, 18)}&hellip;
-                </span>
-                <span data-show="pending">Copied Workspace URL</span>
-              </span>
-              <span className="btn-icon-stack" aria-hidden="true">
-                <svg
-                  data-show="idle"
-                  width="13"
-                  height="13"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <rect
-                    x="5"
-                    y="5"
-                    width="8.5"
-                    height="8.5"
-                    rx="2"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                  <path
-                    d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2H3.5A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                </svg>
-                <svg
-                  data-show="pending"
-                  width="13"
-                  height="13"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path
-                    d="M3.5 8.5 6.5 11.5 12.5 4.5"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                </svg>
-              </span>
-            </Button>
+        <nav className="nav" aria-label="Workspace">
+          <Link className="brand" href="/">
+            <span className="brand-mark" aria-hidden="true">
+              <img
+                src="/logo.jpg"
+                alt=""
+                className="brand-logo"
+                width={28}
+                height={28}
+              />
+            </span>
+            <span className="brand-title">Portal</span>
+          </Link>
+          <div className="nav-right">
+            <ProfileMenuModal user={profileUser} />
           </div>
-        </div>
+        </nav>
 
-        <div className="head-actions">
-          <span id="sessions-count" className="count-pill">
-            {sessions.length} session{sessions.length === 1 ? "" : "s"}
-          </span>
+        <header className="workspace-head">
+          <div>
+            <span className="eyebrow">Sessions</span>
+            <h1 style={{ marginTop: 12 }}>Preview sessions.</h1>
+            <p className="workspace-sub">
+              Live HTML &amp; CSS previews synced from your Figma Desktop
+              plugin.
+            </p>
+          </div>
+
           {sessions.length > 0 ? (
-            <AlertDialog>
-              <AlertDialogTrigger className="clear-btn" type="button">
-                Clear All
-              </AlertDialogTrigger>
-              <AlertDialogBackdrop className="dialog-backdrop" />
-              <AlertDialogContent className="dialog-content">
-                <AlertDialogTitle className="dialog-title">
-                  Clear all sessions?
-                </AlertDialogTitle>
-                <AlertDialogDescription className="dialog-desc">
-                  This permanently removes all preview sessions from your
-                  workspace.
-                </AlertDialogDescription>
-                <div className="dialog-actions">
-                  <AlertDialogClose className="dialog-cancel" type="button">
-                    Cancel
-                  </AlertDialogClose>
-                  <AlertDialogClose
-                    className="dialog-confirm"
-                    type="button"
-                    action={handleClearAll}
-                  >
-                    Clear All
-                  </AlertDialogClose>
-                </div>
-              </AlertDialogContent>
-            </AlertDialog>
+            <div className="head-actions">
+              <span id="sessions-count" className="count-pill">
+                {sessions.length} active
+              </span>
+              <AlertDialog>
+                <AlertDialogTrigger className="clear-btn" type="button">
+                  Clear All
+                </AlertDialogTrigger>
+                <AlertDialogBackdrop className="dialog-backdrop" />
+                <AlertDialogContent className="dialog-content">
+                  <AlertDialogTitle className="dialog-title">
+                    Clear all sessions?
+                  </AlertDialogTitle>
+                  <AlertDialogDescription className="dialog-desc">
+                    This permanently removes all preview sessions from your
+                    workspace.
+                  </AlertDialogDescription>
+                  <div className="dialog-actions">
+                    <AlertDialogClose className="dialog-cancel" type="button">
+                      Cancel
+                    </AlertDialogClose>
+                    <AlertDialogClose
+                      className="dialog-confirm"
+                      type="button"
+                      action={handleClearAll}
+                    >
+                      Clear All
+                    </AlertDialogClose>
+                  </div>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
           ) : null}
-        </div>
-      </header>
+        </header>
 
-      {sessions.length === 0 ? (
-        <EmptyState
-          title="No Preview Sessions Yet"
-          description="Open the Portal plugin in Figma Desktop, select a Frame or Section, and click Preview to render a live browser URL."
-          primaryHref="/"
-          primaryLabel="Setup Guide"
-          secondaryHref="/manifest.json"
-          secondaryLabel="Download manifest.json"
-        />
-      ) : (
-        <section className="surface" aria-label="Sessions">
-          <div className="session-list" id="session-list">
-            {sessions.map((s) => (
+        {sessions.length === 0 ? (
+          <EmptyState
+            title="No Preview Sessions Yet"
+            description="Open the Portal plugin in Figma Desktop, select a Frame or Section, and click Preview."
+            primaryHref="/"
+            primaryLabel="Setup Guide"
+            secondaryHref="/download-manifest"
+            secondaryLabel="Download manifest.json"
+          />
+        ) : (
+          <section
+            className="session-editorial-list"
+            id="session-list"
+            aria-label="Preview sessions"
+          >
+            {sessions.map((s, idx) => (
               <div
                 key={s.sessionId}
-                className="session-card"
+                className="session-row"
                 data-session-id={s.sessionId}
               >
-                <div className="session-info">
-                  <div className="session-name">{s.rootName}</div>
-                  <div className="session-meta">
-                    <span className="badge" data-state={s.status}>
-                      {s.status}
-                    </span>
-                    <span>rev {s.revision}</span>
-                    <span aria-hidden="true">&middot;</span>
-                    <span>{s.sessionId}</span>
-                  </div>
+                <span className="session-row-index">
+                  {String(idx + 1).padStart(2, "0")}
+                </span>
+
+                <div className="session-row-main">
+                  <h2 className="session-row-title">{s.rootName}</h2>
+                  <div className="session-row-sub">Revision {s.revision}</div>
                 </div>
-                <div className="card-actions">
+
+                <div className="session-row-tags">
+                  <span className="session-chip" data-state={s.status}>
+                    {s.status}
+                  </span>
+                  <span className="session-chip">rev {s.revision}</span>
+                  <span className="session-chip" title={s.sessionId}>
+                    {s.sessionId.slice(0, 18)}&hellip;
+                  </span>
+                </div>
+
+                <div className="session-row-actions">
                   <Button
-                    className="btn-danger"
-                    pendingAnnouncement="Removing"
+                    className="circle-action-btn is-remove"
+                    pendingAnnouncement="Removing session"
+                    aria-label={`Remove ${s.rootName}`}
+                    title="Remove session"
                     onClick={() => handleRemoveSession(s.sessionId)}
                   >
-                    <span className="btn-label-stack">
-                      <span data-show="idle">Remove</span>
-                      <span data-show="pending">Removing...</span>
-                    </span>
+                    <Trash2 className="size-4" />
                   </Button>
                   <a
-                    className="btn-open"
-                    href={`/${encodeURIComponent(userId)}/preview/${encodeURIComponent(s.sessionId)}`}
+                    className="circle-action-btn is-open"
+                    href={`/preview/${encodeURIComponent(s.sessionId)}`}
+                    aria-label={`Open ${s.rootName}`}
+                    title="Open preview"
                   >
-                    <span>Open</span>
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="M3.5 8h9M9 4.5 12.5 8 9 11.5"
-                        vectorEffect="non-scaling-stroke"
-                      />
-                    </svg>
+                    <ArrowUpRight className="size-4" />
                   </a>
                 </div>
               </div>
             ))}
-          </div>
-        </section>
-      )}
+          </section>
+        )}
       </div>
     </div>
   );

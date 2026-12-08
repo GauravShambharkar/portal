@@ -50,7 +50,7 @@ describe("Portal Engine API", () => {
     };
     const { userId, sessionId, capabilityToken } = created.data;
     expect(userId).toBe("u-testuser1");
-    expect(created.data.previewUrl).toContain(`/${userId}/preview/${sessionId}`);
+    expect(created.data.previewUrl).toContain(`/preview/${sessionId}`);
 
     // Unauthorized snapshot must fail
     const unauthRes = await fetch(`${baseUrl}/api/sessions/${sessionId}/snapshot`, {
@@ -96,8 +96,8 @@ describe("Portal Engine API", () => {
     });
     expect(staleRes.status).toBe(409);
 
-    // Preview HTML must be served at /:userId/preview/:id
-    const previewRes = await fetch(`${baseUrl}/${userId}/preview/${sessionId}`);
+    // Preview HTML must be served at /preview/:id
+    const previewRes = await fetch(`${baseUrl}/preview/${sessionId}`);
     expect(previewRes.status).toBe(200);
     const html = await previewRes.text();
     expect(html).toContain("Portal Live");

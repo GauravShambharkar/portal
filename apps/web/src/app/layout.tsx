@@ -20,7 +20,9 @@ export default function RootLayout({
     <html lang="en">
       <body>
         {children}
-        {process.env.NODE_ENV === "development" && <Agentation />}
+        <div className="z-999">
+          {process.env.NODE_ENV === "development" && <Agentation />}
+        </div>
       </body>
     </html>
   );

@@ -14,8 +14,24 @@
   },
   "preview": {
     "userIndex": "/:userId",
-    "page": "/:userId/preview/:id",
+    "page": "/preview/:id",
+    "userPage": "/:userId/preview/:id",
     "asset": "/assets/:sessionId/:assetId"
+  },
+  "users": {
+    "list": "/api/users",
+    "create": "/api/users",
+    "get": "/api/users/:userId",
+    "update": "/api/users/:userId",
+    "delete": "/api/users/:userId"
+  },
+  "auth": {
+    "sendVerification": "/api/auth/send-verification",
+    "verifyEmail": "/api/auth/verify-email",
+    "register": "/api/auth/register",
+    "login": "/api/auth/login",
+    "me": "/api/auth/me",
+    "logout": "/api/auth/logout"
   },
   "realtime": {
     "ws": "/ws"
