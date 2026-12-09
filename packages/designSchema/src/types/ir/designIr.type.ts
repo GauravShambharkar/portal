@@ -28,6 +28,7 @@ export interface IrFill {
   opacity?: number;
   color?: IrColor;
   assetId?: string;
+  imageScaleMode?: "FILL" | "FIT" | "CROP" | "TILE";
   gradientAngleDeg?: number;
   gradientStops?: IrGradientStop[];
 }

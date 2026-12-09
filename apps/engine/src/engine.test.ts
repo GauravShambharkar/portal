@@ -37,6 +37,7 @@ describe("Portal Engine API", () => {
       body: JSON.stringify({
         name: "Test User",
         email: "test-engine@portal.local",
+        password: "test-password-123",
       }),
     });
     expect(regRes.status).toBe(201);

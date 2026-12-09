@@ -114,7 +114,7 @@ export function WorkspacePage({
                 {sessions.length} active
               </span>
               <AlertDialog>
-                <AlertDialogTrigger className="clear-btn" type="button">
+                <AlertDialogTrigger className="clear-btn bg-radial from-red-500 to bg-red-700" type="button">
                   Clear All
                 </AlertDialogTrigger>
                 <AlertDialogBackdrop className="dialog-backdrop" />

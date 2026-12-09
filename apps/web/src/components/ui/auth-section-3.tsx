@@ -63,7 +63,7 @@ export default function AuthSectionThree({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ name, email }),
+      body: JSON.stringify({ name, email, password }),
     });
 
     const json = (await res.json().catch(() => null)) as {
@@ -152,7 +152,7 @@ export default function AuthSectionThree({
             </h1>
             <p className="mt-2 text-[14px] leading-relaxed text-white/70">
               {mode === "register"
-                ? "Enter your email address to generate your private workspace ID and view your preview sessions."
+                ? "Enter your name, email, and password to create your private workspace."
                 : "Enter your credentials to download manifest.json and access your private preview sessions."}
             </p>
 
@@ -230,40 +230,42 @@ export default function AuthSectionThree({
                 </div>
               </div>
 
-              {mode === "login" ? (
-                <div className="w-full space-y-1.5 text-left">
-                  <label className="text-xs font-medium text-white/80">
-                    Password
-                  </label>
-                  <div className="relative flex h-11 items-center rounded-[12px] bg-white/[0.06] px-3.5 shadow-[0_0_0_1px_rgba(255,255,255,0.14)] focus-within:bg-white/[0.09] focus-within:shadow-[0_0_0_1px_rgba(96,165,250,0.75)]">
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      name="portal_password"
-                      autoComplete="new-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter password"
-                      required
-                      minLength={1}
-                      className="w-full bg-transparent pr-8 text-sm text-white outline-none placeholder:text-white/35"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label={
-                        showPassword ? "Hide password" : "Show password"
-                      }
-                      className="absolute right-3.5 cursor-pointer text-white/45 transition-colors hover:text-white"
-                    >
-                      {showPassword ? (
-                        <EyeOff className="size-4" />
-                      ) : (
-                        <Eye className="size-4" />
-                      )}
-                    </button>
-                  </div>
+              <div className="w-full space-y-1.5 text-left">
+                <label className="text-xs font-medium text-white/80">
+                  Password
+                </label>
+                <div className="relative flex h-11 items-center rounded-[12px] bg-white/[0.06] px-3.5 shadow-[0_0_0_1px_rgba(255,255,255,0.14)] focus-within:bg-white/[0.09] focus-within:shadow-[0_0_0_1px_rgba(96,165,250,0.75)]">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    name="portal_password"
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={
+                      mode === "register"
+                        ? "At least 6 characters"
+                        : "Enter password"
+                    }
+                    required
+                    minLength={mode === "register" ? 6 : 1}
+                    className="w-full bg-transparent pr-8 text-sm text-white outline-none placeholder:text-white/35"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={
+                      showPassword ? "Hide password" : "Show password"
+                    }
+                    className="absolute right-3.5 cursor-pointer text-white/45 transition-colors hover:text-white"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="size-4" />
+                    ) : (
+                      <Eye className="size-4" />
+                    )}
+                  </button>
                 </div>
-              ) : null}
+              </div>
 
               {error ? (
                 <div className="auth-error" role="alert">

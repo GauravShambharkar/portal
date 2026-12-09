@@ -33,6 +33,7 @@ export const irFillSchema = z.object({
   opacity: z.number().min(0).max(1).optional(),
   color: irColorSchema.optional(),
   assetId: z.string().min(1).optional(),
+  imageScaleMode: z.enum(["FILL", "FIT", "CROP", "TILE"]).optional(),
   gradientAngleDeg: z.number().finite().optional(),
   gradientStops: z.array(irGradientStopSchema).optional(),
 });
@@ -167,7 +168,7 @@ export const irNodeSchema: z.ZodType<IrNode> = z.lazy(() =>
 export const portalIrSnapshotSchema = z
   .object({
     schemaVersion: z.literal(PORTAL_IR_SCHEMA_VERSION),
-    sessionId: z.string().min(3).max(64).regex(/^[a-zA-Z0-9_-]+$/),
+    sessionId: z.string().min(3).max(128).regex(/^[a-zA-Z0-9_-]+$/),
     revision: z.number().int().nonnegative(),
     source: z.object({
       type: z.literal("figma"),

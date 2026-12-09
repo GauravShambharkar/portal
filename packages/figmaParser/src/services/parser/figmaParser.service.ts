@@ -58,6 +58,7 @@ function mapFills(
         visible: true,
         opacity: paint.opacity ?? 1,
         assetId: `img-${paint.imageHash.replace(/[^a-zA-Z0-9_-]/g, "")}`,
+        ...(paint.scaleMode ? { imageScaleMode: paint.scaleMode } : {}),
       });
     } else if (paint.type === "GRADIENT_LINEAR" && paint.gradientStops) {
       result.push({

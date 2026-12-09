@@ -46,6 +46,13 @@ function mapPaints(
         visible: paint.visible,
         opacity: paint.opacity,
         imageHash: paint.imageHash,
+        scaleMode:
+          paint.scaleMode === "FILL" ||
+          paint.scaleMode === "FIT" ||
+          paint.scaleMode === "CROP" ||
+          paint.scaleMode === "TILE"
+            ? paint.scaleMode
+            : undefined,
       };
     }
     if (paint.type === "GRADIENT_LINEAR") {
@@ -130,10 +137,27 @@ async function collectImageAssets(
     const image = figma.getImageByHash(paint.imageHash);
     if (!image) continue;
     const bytes = await image.getBytesAsync();
+    if (bytes.length === 0) continue;
+    const isJpeg = bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xd8;
+    const isWebp =
+      bytes.length >= 12 &&
+      bytes[0] === 0x52 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x46 &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x45 &&
+      bytes[10] === 0x42 &&
+      bytes[11] === 0x50;
+    const mimeType = isJpeg
+      ? "image/jpeg"
+      : isWebp
+        ? "image/webp"
+        : "image/png";
     assetsMap.set(assetId, {
       id: assetId,
       kind: "image",
-      mimeType: "image/png",
+      mimeType,
       dataBase64: uint8ToBase64(bytes),
     });
   }
@@ -376,17 +400,19 @@ export async function extractFigmaNodeTree(rootNode: SceneNode): Promise<{
       const assetId = `vec-${node.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
       try {
         const svgBytes = await node.exportAsync({ format: "SVG" });
-        assetsMap.set(assetId, {
-          id: assetId,
-          kind: "svg",
-          mimeType: "image/svg+xml",
-          width: Math.round(node.width),
-          height: Math.round(node.height),
-          dataBase64: uint8ToBase64(svgBytes),
-        });
-        raw.type = "VECTOR";
-        raw.vectorAssetId = assetId;
-        exportedSvg = true;
+        if (svgBytes.length > 0) {
+          assetsMap.set(assetId, {
+            id: assetId,
+            kind: "svg",
+            mimeType: "image/svg+xml",
+            width: Math.round(node.width),
+            height: Math.round(node.height),
+            dataBase64: uint8ToBase64(svgBytes),
+          });
+          raw.type = "VECTOR";
+          raw.vectorAssetId = assetId;
+          exportedSvg = true;
+        }
       } catch {
         // fallback to child traversal if SVG export fails
       }

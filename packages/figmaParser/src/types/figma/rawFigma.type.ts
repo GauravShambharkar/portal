@@ -16,6 +16,7 @@ export interface RawFigmaPaint {
   opacity?: number;
   color?: RawFigmaColor;
   imageHash?: string | null;
+  scaleMode?: "FILL" | "FIT" | "CROP" | "TILE";
   gradientStops?: RawFigmaGradientStop[];
   gradientHandlePositions?: Array<{ x: number; y: number }>;
 }

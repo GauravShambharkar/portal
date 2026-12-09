@@ -48,27 +48,50 @@ function buildBackgroundCss(fills: IrFill[] | undefined, sessionId: string): str
     rules.push(`background-color: ${toCssColor(solidFill.color, solidFill.opacity ?? 1)};`);
   }
 
-  const topOverlay = [...visibleFills]
-    .reverse()
-    .find((f) => f.type === "gradient-linear" || f.type === "image");
+  const bgLayers: string[] = [];
+  const bgSizes: string[] = [];
+  const bgPositions: string[] = [];
+  const bgRepeats: string[] = [];
 
-  if (topOverlay?.type === "gradient-linear" && topOverlay.gradientStops?.length) {
-    const stops = topOverlay.gradientStops
-      .map(
-        (s) =>
-          `${toCssColor(s.color, topOverlay.opacity ?? 1)} ${Math.round(s.position * 100)}%`,
-      )
-      .join(", ");
-    rules.push(
-      `background-image: linear-gradient(${topOverlay.gradientAngleDeg ?? 180}deg, ${stops});`,
-    );
-  } else if (topOverlay?.type === "image" && topOverlay.assetId) {
-    const safeAsset = encodeURIComponent(topOverlay.assetId);
-    const safeSession = encodeURIComponent(sessionId);
-    rules.push(`background-image: url('/assets/${safeSession}/${safeAsset}');`);
-    rules.push("background-size: cover;");
-    rules.push("background-position: center;");
-    rules.push("background-repeat: no-repeat;");
+  for (const fill of [...visibleFills].reverse()) {
+    if (fill.type === "gradient-linear" && fill.gradientStops?.length) {
+      const stops = fill.gradientStops
+        .map(
+          (s) =>
+            `${toCssColor(s.color, fill.opacity ?? 1)} ${Math.round(s.position * 100)}%`,
+        )
+        .join(", ");
+      bgLayers.push(
+        `linear-gradient(${fill.gradientAngleDeg ?? 180}deg, ${stops})`,
+      );
+      bgSizes.push("100% 100%");
+      bgPositions.push("center");
+      bgRepeats.push("no-repeat");
+    } else if (fill.type === "image" && fill.assetId) {
+      const safeAsset = encodeURIComponent(fill.assetId);
+      const safeSession = encodeURIComponent(sessionId);
+      bgLayers.push(`url('/assets/${safeSession}/${safeAsset}')`);
+      if (fill.imageScaleMode === "FIT") {
+        bgSizes.push("contain");
+        bgPositions.push("center");
+        bgRepeats.push("no-repeat");
+      } else if (fill.imageScaleMode === "TILE") {
+        bgSizes.push("auto");
+        bgPositions.push("top left");
+        bgRepeats.push("repeat");
+      } else {
+        bgSizes.push("cover");
+        bgPositions.push("center");
+        bgRepeats.push("no-repeat");
+      }
+    }
+  }
+
+  if (bgLayers.length > 0) {
+    rules.push(`background-image: ${bgLayers.join(", ")};`);
+    rules.push(`background-size: ${bgSizes.join(", ")};`);
+    rules.push(`background-position: ${bgPositions.join(", ")};`);
+    rules.push(`background-repeat: ${bgRepeats.join(", ")};`);
   }
   return rules;
 }

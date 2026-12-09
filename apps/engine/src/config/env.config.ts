@@ -18,14 +18,6 @@ const defaultDataDir =
 
 const publicUrl = process.env.PORTAL_PUBLIC_URL || undefined;
 const redisTcpUrl = process.env.REDIS_URL || undefined;
-const redisUrl =
-  process.env.UPSTASH_REDIS_REST_URL ||
-  process.env.KV_REST_API_URL ||
-  undefined;
-const redisToken =
-  process.env.UPSTASH_REDIS_REST_TOKEN ||
-  process.env.KV_REST_API_TOKEN ||
-  undefined;
 
 const envSchema = z.object({
   PORTAL_HOST: z.string().default(defaultHost),
@@ -33,8 +25,6 @@ const envSchema = z.object({
   PORTAL_DATA_DIR: z.string().default(defaultDataDir),
   PORTAL_PUBLIC_URL: z.string().url().optional(),
   REDIS_URL: z.string().min(1).optional(),
-  UPSTASH_REDIS_REST_URL: z.string().url().optional(),
-  UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
   MONGODB_URI: z.string().min(1).optional(),
   PORTAL_AUTH_SECRET: z.string().min(1).optional(),
   RESEND_API_KEY: z.string().min(1).optional(),
@@ -47,8 +37,6 @@ const parsed = envSchema.safeParse({
   PORTAL_DATA_DIR: defaultDataDir,
   PORTAL_PUBLIC_URL: publicUrl,
   REDIS_URL: redisTcpUrl,
-  UPSTASH_REDIS_REST_URL: redisUrl,
-  UPSTASH_REDIS_REST_TOKEN: redisToken,
   MONGODB_URI: process.env.MONGODB_URI || undefined,
   PORTAL_AUTH_SECRET: process.env.PORTAL_AUTH_SECRET || undefined,
   RESEND_API_KEY: process.env.RESEND_API_KEY || undefined,

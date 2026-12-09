@@ -112,6 +112,9 @@ async function checkEngineHealth() {
   } finally {
     if (retryBtn) retryBtn.disabled = false;
     updateButtons();
+    if (engineConnected && portalUserId) {
+      void validateStoredUserId();
+    }
   }
 }
 
@@ -151,11 +154,30 @@ async function verifyAndLockUserId() {
 
   try {
     setSyncStatus("Verifying User ID...");
-    const res = await fetch(
+    let res = await fetch(
       `${ENGINE_URL}/api/users/${encodeURIComponent(candidate)}`,
     );
+    if (res.status === 404 && ENGINE_URL !== CLOUD_ENGINE_URL) {
+      try {
+        const cloudRes = await fetch(
+          `${CLOUD_ENGINE_URL}/api/users/${encodeURIComponent(candidate)}`,
+        );
+        if (cloudRes.ok) {
+          res = cloudRes;
+          ENGINE_URL = CLOUD_ENGINE_URL;
+          if (statusTextEl) statusTextEl.textContent = "Connected";
+          if (statusEl) statusEl.dataset.state = "connected";
+        }
+      } catch {
+        // ignore cloud fallback error
+      }
+    }
     if (!res.ok) {
-      setSyncStatus("Unregistered or invalid User ID. Register at Portal first.");
+      if (res.status >= 500) {
+        setSyncStatus("Service temporarily unavailable · Try again shortly");
+      } else {
+        setSyncStatus("User ID not found · Register on Portal first");
+      }
       return;
     }
     portalUserId = candidate;
@@ -168,11 +190,37 @@ async function verifyAndLockUserId() {
     updateButtons();
     setSyncStatus("User ID locked · Ready to preview");
   } catch {
-    setSyncStatus("Failed to verify User ID with engine.");
+    setSyncStatus("Unable to reach Portal right now · Check connection");
   }
 }
 
-function revokeLockedUserId() {
+async function validateStoredUserId() {
+  if (!engineConnected || !portalUserId) return;
+  try {
+    let res = await fetch(
+      `${ENGINE_URL}/api/users/${encodeURIComponent(portalUserId)}`,
+    );
+    if (res.status === 404 && ENGINE_URL !== CLOUD_ENGINE_URL) {
+      try {
+        const cloudRes = await fetch(
+          `${CLOUD_ENGINE_URL}/api/users/${encodeURIComponent(portalUserId)}`,
+        );
+        if (cloudRes.ok) {
+          res = cloudRes;
+          ENGINE_URL = CLOUD_ENGINE_URL;
+          if (statusTextEl) statusTextEl.textContent = "Connected";
+          if (statusEl) statusEl.dataset.state = "connected";
+        }
+      } catch {
+        // ignore cloud fallback errors
+      }
+    }
+  } catch {
+    // ignore transient network check errors
+  }
+}
+
+function revokeLockedUserId(message = "User ID revoked · Enter a valid User ID") {
   if (activeSession) {
     void stopPreviewFlow();
   }
@@ -180,7 +228,7 @@ function revokeLockedUserId() {
   parent.postMessage({ pluginMessage: { type: "user.revoke" } }, "*");
   renderUserLockState();
   updateButtons();
-  setSyncStatus("User ID revoked · Enter a valid User ID");
+  setSyncStatus(message);
 }
 
 function finishStartPending() {
@@ -222,7 +270,15 @@ async function startPreviewFlow() {
       }),
     });
     if (!createRes.ok) {
-      throw new Error(`Failed to create session (${createRes.status})`);
+      if (createRes.status === 401) {
+        revokeLockedUserId("Please lock a registered User ID to continue");
+        finishStartPending();
+        return;
+      }
+      setSyncStatus("Unable to start preview right now · Please try again");
+      activeSession = null;
+      finishStartPending();
+      return;
     }
     const createdJson = (await createRes.json()) as {
       data: {
@@ -249,11 +305,9 @@ async function startPreviewFlow() {
       "*",
     );
     await waitForExtraction;
-  } catch (err) {
+  } catch {
     activeSession = null;
-    setSyncStatus(
-      `Error: ${err instanceof Error ? err.message : "Failed to start preview"}`,
-    );
+    setSyncStatus("Unable to start preview right now · Please try again");
     finishStartPending();
   }
 }
@@ -287,18 +341,17 @@ async function handleExtractedPayload(msg: {
 
   try {
     const newAssets = msg.assets.filter(
-      (a) => !session.uploadedAssets.has(a.id),
+      (a) => Boolean(a.dataBase64) && !session.uploadedAssets.has(a.id),
     );
     if (newAssets.length > 0) {
       setSyncStatus(`Uploading ${newAssets.length} asset(s)...`);
-      const BATCH_SIZE = 8;
+      const BATCH_SIZE = 3;
       for (let i = 0; i < newAssets.length; i += BATCH_SIZE) {
         const batch = newAssets.slice(i, i + BATCH_SIZE);
         await Promise.all(
           batch.map(async (asset) => {
-            const assetRes = await fetch(
-              `${ENGINE_URL}/api/sessions/${session.sessionId}/assets`,
-              {
+            const uploadOnce = () =>
+              fetch(`${ENGINE_URL}/api/sessions/${session.sessionId}/assets`, {
                 method: "POST",
                 headers: {
                   "Content-Type": "application/json",
@@ -309,10 +362,29 @@ async function handleExtractedPayload(msg: {
                   mimeType: asset.mimeType,
                   dataBase64: asset.dataBase64,
                 }),
-              },
-            );
+              });
+
+            let assetRes = await uploadOnce();
+            if (!assetRes.ok && assetRes.status >= 500) {
+              await new Promise((r) => setTimeout(r, 400));
+              assetRes = await uploadOnce();
+            }
+
             if (!assetRes.ok) {
-              throw new Error(`Asset upload failed for ${asset.id}`);
+              if (assetRes.status === 413) {
+                throw new Error("An image or SVG asset is too large");
+              }
+              if (assetRes.status === 401 || assetRes.status === 404) {
+                activeSession = null;
+                updateButtons();
+                throw new Error("Preview session expired · Click Preview again");
+              }
+              if (assetRes.status >= 500) {
+                throw new Error(
+                  "Storage is full or busy · Clear old sessions and retry",
+                );
+              }
+              throw new Error("Could not upload design assets · Please try again");
             }
             session.uploadedAssets.add(asset.id);
           }),
@@ -322,19 +394,24 @@ async function handleExtractedPayload(msg: {
 
     setSyncStatus(msg.isUpdate ? "Syncing update..." : "Rendering browser preview...");
     const nextRevision = session.revision + 1;
-    const irSnapshot = parseFigmaExtractionToIr({
-      sessionId: session.sessionId,
-      revision: nextRevision,
-      fileKey: msg.fileKey,
-      root: msg.root,
-      assets: msg.assets.map((a) => ({
-        id: a.id,
-        kind: a.kind,
-        mimeType: a.mimeType,
-        width: a.width,
-        height: a.height,
-      })),
-    });
+    let irSnapshot: ReturnType<typeof parseFigmaExtractionToIr>;
+    try {
+      irSnapshot = parseFigmaExtractionToIr({
+        sessionId: session.sessionId,
+        revision: nextRevision,
+        fileKey: msg.fileKey,
+        root: msg.root,
+        assets: msg.assets.map((a) => ({
+          id: a.id,
+          kind: a.kind,
+          mimeType: a.mimeType,
+          width: a.width,
+          height: a.height,
+        })),
+      });
+    } catch {
+      throw new Error("Could not process selected frame · Try another frame");
+    }
 
     const endpoint = msg.isUpdate ? "update" : "snapshot";
     const snapRes = await fetch(
@@ -353,19 +430,18 @@ async function handleExtractedPayload(msg: {
     );
 
     if (!snapRes.ok) {
-      let detail = `Snapshot failed (${snapRes.status})`;
-      try {
-        const errBody = (await snapRes.json()) as {
-          message?: string;
-          errors?: unknown[];
-        };
-        if (errBody.message) {
-          detail = `${errBody.message} (${snapRes.status})`;
-        }
-      } catch {
-        // ignore JSON parse error
+      if (snapRes.status === 404) {
+        activeSession = null;
+        updateButtons();
+        throw new Error("Preview session expired · Click Preview again");
       }
-      throw new Error(detail);
+      if (snapRes.status === 413) {
+        throw new Error("Selected frame is too large · Try a smaller frame");
+      }
+      if (snapRes.status === 400) {
+        throw new Error("Preview data rejected · Restart engine and try again");
+      }
+      throw new Error("Preview server is temporarily busy · Please try again");
     }
 
     session.revision = nextRevision;
@@ -382,9 +458,14 @@ async function handleExtractedPayload(msg: {
       previewLinkBox.hidden = false;
     }
   } catch (err) {
-    setSyncStatus(
-      `Error: ${err instanceof Error ? err.message : "Failed to render snapshot"}`,
-    );
+    const friendly =
+      err instanceof Error &&
+      err.message &&
+      !err.message.toLowerCase().includes("fetch") &&
+      !err.message.toLowerCase().includes("network")
+        ? err.message
+        : "Lost connection to preview server · Click Retry";
+    setSyncStatus(friendly);
   }
 }
 
@@ -430,6 +511,8 @@ window.onmessage = (event: MessageEvent) => {
     updateButtons();
     if (!portalUserId) {
       setSyncStatus("Enter your registered User ID to start");
+    } else if (engineConnected) {
+      void validateStoredUserId();
     }
     return;
   }

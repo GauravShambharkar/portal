@@ -17,12 +17,30 @@ export function errorHandler(
     return;
   }
 
-  const message =
-    err instanceof Error ? err.message : "Internal server error";
+  console.error("[Portal Engine Error]", err);
+
+  const errName = err instanceof Error ? err.name : "";
+  const errMsg = err instanceof Error ? err.message : "";
+  const isDatabaseOrNetworkError =
+    errName.includes("Mongo") ||
+    errName.includes("Mongoose") ||
+    errMsg.includes("Mongo") ||
+    errMsg.includes("Redis");
+
+  if (isDatabaseOrNetworkError) {
+    res.status(503).json({
+      success: false,
+      statusCode: 503,
+      message: "Service is temporarily unavailable. Please try again shortly.",
+      errors: [],
+    });
+    return;
+  }
+
   res.status(500).json({
     success: false,
     statusCode: 500,
-    message,
+    message: "Something went wrong. Please try again.",
     errors: [],
   });
 }
