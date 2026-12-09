@@ -85,8 +85,8 @@ export function Feature() {
           </div>
 
           <Image
-            src="/LiveFrameMac.png"
-            alt="Live HTML and CSS browser preview rendered by Portal"
+            src="/figmaFrame1.png"
+            alt="Original Figma Desktop frame"
             width={1920}
             height={1080}
             priority
@@ -100,8 +100,8 @@ export function Feature() {
             }}
           />
           <Image
-            src="/figmaFrame.png"
-            alt="Original Figma Desktop frame"
+            src="/LiveFrameMac.png"
+            alt="Live HTML and CSS browser preview rendered by Portal"
             width={1920}
             height={1080}
             priority
