@@ -119,13 +119,23 @@ export function WorkspacePage({
                 </AlertDialogTrigger>
                 <AlertDialogBackdrop className="dialog-backdrop" />
                 <AlertDialogContent className="dialog-content">
-                  <AlertDialogTitle className="dialog-title">
-                    Clear all sessions?
-                  </AlertDialogTitle>
-                  <AlertDialogDescription className="dialog-desc">
-                    This permanently removes all preview sessions from your
-                    workspace.
-                  </AlertDialogDescription>
+                  <div>
+                    <span className="eyebrow">Confirm Action</span>
+                    <AlertDialogTitle
+                      className="dialog-title"
+                      style={{ marginTop: 10 }}
+                    >
+                      Clear all sessions?
+                    </AlertDialogTitle>
+                    <AlertDialogDescription
+                      className="dialog-desc"
+                      style={{ marginTop: 6 }}
+                    >
+                      This permanently removes all {sessions.length} preview
+                      session{sessions.length === 1 ? "" : "s"} from your
+                      workspace.
+                    </AlertDialogDescription>
+                  </div>
                   <div className="dialog-actions">
                     <AlertDialogClose className="dialog-cancel" type="button">
                       Cancel
