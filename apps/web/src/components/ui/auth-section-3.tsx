@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { FlutedGlass } from "@paper-design/shaders-react";
 import { Button } from "@ui-sdk/react/button";
-import { ArrowLeft, ArrowUpRight, Eye, EyeOff, Lock, Trash2 } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { motion } from "motion/react";
 import type { AuthMode, AuthUser } from "@/components/AuthFormCard";
 import { getLastEmailFromDb } from "@/lib/db";
@@ -299,34 +298,19 @@ export default function AuthSectionThree({
           </p>
         </div>
 
-        {/* Right Side - FlutedGlass Shader & Portal Preview Mockup */}
-        <div className="relative hidden min-h-[580px] flex-col overflow-hidden rounded-[22px] bg-gradient-to-b from-[#102046] via-[#1d3a8a] to-[#0b1424] p-8 text-white shadow-[0_0_0_1px_rgba(255,255,255,0.12)] sm:p-12 lg:flex lg:min-h-0 lg:p-16">
-          <div className="pointer-events-none absolute inset-0 z-0 opacity-75">
-            <FlutedGlass
-              size={0.89}
-              shape="lines"
-              angle={0}
-              distortionShape="prism"
-              distortion={0.45}
-              shift={0}
-              blur={0}
-              edges={0.25}
-              stretch={0}
-              scale={1.11}
-              fit="cover"
-              highlights={0.14}
-              shadows={0.25}
-              grainMixer={0.08}
-              grainOverlay={0.08}
-              colorBack="#00000000"
-              colorHighlight="#93c5fd"
-              colorShadow="#0b1424"
-              className="h-full w-full bg-transparent"
+        {/* Right Side - Light Rails GIF Background & Editorial Copy */}
+        <div className="relative hidden min-h-[580px] flex-col overflow-hidden rounded-[22px] bg-[#0b1424] p-8 text-white shadow-[0_0_0_1px_rgba(255,255,255,0.12)] sm:p-12 lg:flex lg:min-h-0 lg:p-16">
+          <div className="pointer-events-none absolute inset-0 z-0">
+            <img
+              src="/light-rails-portal.gif"
+              alt=""
+              className="h-full w-full object-cover"
             />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0b1424]/85 via-[#0b1424]/30 to-[#0b1424]/55" />
           </div>
 
-          <div className="relative z-10 h-full w-full">
-            <div className="max-w-[460px] lg:pt-8">
+          <div className="relative z-10 flex h-full w-full flex-col justify-end">
+            <div className="max-w-[460px]">
               <motion.div
                 initial={{ opacity: 0, y: 12, filter: "blur(6px)" }}
                 whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
@@ -350,140 +334,11 @@ export default function AuthSectionThree({
                   delay: 0.12,
                   ease: [0.22, 1, 0.36, 1],
                 }}
-                className="mt-7 text-2xl font-medium leading-tight tracking-[-0.03em] text-white/95 sm:text-3xl lg:text-[32px]"
+                className="mt-5 text-2xl font-medium leading-tight tracking-[-0.03em] text-white/95 sm:text-3xl lg:text-[32px]"
               >
                 &ldquo;Turn any Figma Frame into a live HTML &amp; CSS browser preview
                 &mdash; Synced in 250ms.&rdquo;
               </motion.blockquote>
-            </div>
-
-            <div className="mt-10 w-full translate-y-[45%] overflow-hidden rounded-[20px] bg-[#0b1424]/75 p-2 shadow-[0_0_0_1px_rgba(255,255,255,0.16),0_30px_90px_rgba(0,0,0,0.5)] backdrop-blur-xl sm:translate-y-[48%] lg:absolute lg:left-[10%] lg:bottom-0 lg:mt-0 lg:w-[104%] lg:max-w-none lg:origin-bottom-left lg:translate-y-[56%] lg:-rotate-2">
-              <motion.div
-                initial={{ opacity: 0, y: 64, filter: "blur(10px)" }}
-                whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                viewport={{ once: true, margin: "-10%" }}
-                transition={{
-                  duration: 0.9,
-                  delay: 0.2,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
-                className="overflow-hidden rounded-[12px] bg-[#0b1424] shadow-[0_0_0_1px_rgba(255,255,255,0.1)]"
-              >
-                <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.04] px-4 py-3 select-none">
-                  <div className="flex items-center gap-1.5">
-                    <div className="size-2 rounded-full bg-white/35" />
-                    <div className="size-2 rounded-full bg-white/25" />
-                    <div className="size-2 rounded-full bg-white/15" />
-                  </div>
-                  <div className="flex items-center gap-1.5 rounded-full bg-white/[0.07] px-3 py-1 text-[10px] font-mono text-white/70">
-                    <Lock className="size-2.5 text-emerald-400" />
-                    <span>liveportalui.vercel.app/preview/session-9f2c...</span>
-                  </div>
-                  <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
-                    Live
-                  </span>
-                </div>
-
-                <div className="bg-[#0b1424] p-5">
-                  <div className="mb-5 flex items-end justify-between gap-4">
-                    <div>
-                      <span className="eyebrow">Sessions</span>
-                      <div className="mt-2.5 text-xl font-semibold tracking-[-0.025em] text-white">
-                        Preview sessions.
-                      </div>
-                      <p className="mt-1 text-xs text-white/60">
-                        Live HTML &amp; CSS previews synced from your Figma
-                        Desktop plugin.
-                      </p>
-                    </div>
-                    <span className="count-pill">2 active</span>
-                  </div>
-
-                  <div className="session-editorial-list">
-                    <div
-                      className="session-row"
-                      style={{
-                        gridTemplateColumns: "32px minmax(0, 1fr) auto auto",
-                        gap: 14,
-                        padding: "16px 2px",
-                      }}
-                    >
-                      <span className="session-row-index">01</span>
-                      <div className="session-row-main">
-                        <div className="session-row-title text-[15px]">
-                          Hero Section
-                        </div>
-                        <div className="session-row-sub text-xs">
-                          Revision 4
-                        </div>
-                      </div>
-                      <div className="session-row-tags">
-                        <span className="session-chip" data-state="live">
-                          live
-                        </span>
-                        <span className="session-chip">rev 4</span>
-                      </div>
-                      <div className="session-row-actions">
-                        <span
-                          className="circle-action-btn is-remove"
-                          style={{ width: 32, height: 32 }}
-                          aria-hidden="true"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </span>
-                        <span
-                          className="circle-action-btn is-open"
-                          style={{ width: 32, height: 32 }}
-                          aria-hidden="true"
-                        >
-                          <ArrowUpRight className="size-3.5" />
-                        </span>
-                      </div>
-                    </div>
-
-                    <div
-                      className="session-row"
-                      style={{
-                        gridTemplateColumns: "32px minmax(0, 1fr) auto auto",
-                        gap: 14,
-                        padding: "16px 2px",
-                      }}
-                    >
-                      <span className="session-row-index">02</span>
-                      <div className="session-row-main">
-                        <div className="session-row-title text-[15px]">
-                          Pricing Cards
-                        </div>
-                        <div className="session-row-sub text-xs">
-                          Revision 2
-                        </div>
-                      </div>
-                      <div className="session-row-tags">
-                        <span className="session-chip" data-state="live">
-                          live
-                        </span>
-                        <span className="session-chip">rev 2</span>
-                      </div>
-                      <div className="session-row-actions">
-                        <span
-                          className="circle-action-btn is-remove"
-                          style={{ width: 32, height: 32 }}
-                          aria-hidden="true"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </span>
-                        <span
-                          className="circle-action-btn is-open"
-                          style={{ width: 32, height: 32 }}
-                          aria-hidden="true"
-                        >
-                          <ArrowUpRight className="size-3.5" />
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
             </div>
           </div>
         </div>

@@ -8,6 +8,7 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import { useAuthStore } from "@/store/useAuthStore";
 import { ProfileMenuModal } from "./ProfileMenuModal";
 import { BorderBeam } from "./ui/border-beam";
+import { Feature } from "./ui/feature-with-image-comparison";
 import {
   ChecklistVisual,
   FeatureUIRow,
@@ -169,6 +170,8 @@ export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
           </BorderBeam>
         </div>
       </section>
+
+      <Feature />
 
       <section className="setup-section" aria-label="Setup guide">
         <div className="section-intro">
