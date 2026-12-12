@@ -1,39 +1,19 @@
 import crypto from "node:crypto";
-import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 import { ApiError } from "@repo/shared";
-import { envConfig } from "../../config/env.config.js";
 import {
   UserModel,
   connectMongoIfConfigured,
   type UserDocument,
 } from "../../models/user.model.js";
-import { mailerService } from "../mail/mailer.service.js";
 
 export interface PublicAuthUser {
   userId: string;
+  clerkId?: string;
   name: string;
   email: string;
   verified: boolean;
   createdAt?: string;
   updatedAt?: string;
-}
-
-interface JwtPayload {
-  userId: string;
-  name: string;
-  email: string;
-}
-
-const BCRYPT_ROUNDS = 10;
-const OTP_TTL_MS = 10 * 60 * 1000;
-
-function getAuthSecret(): string {
-  return (
-    envConfig.PORTAL_AUTH_SECRET ||
-    envConfig.MONGODB_URI ||
-    "portal-dev-auth-secret-change-in-prod"
-  );
 }
 
 function generateHashedUserId(): string {
@@ -47,6 +27,7 @@ function defaultNameFromEmail(email: string): string {
 
 function toPublicUser(doc: {
   userId: string;
+  clerkId?: string;
   name: string;
   email: string;
   verified: boolean;
@@ -55,6 +36,7 @@ function toPublicUser(doc: {
 }): PublicAuthUser {
   return {
     userId: doc.userId,
+    clerkId: doc.clerkId,
     name: doc.name,
     email: doc.email,
     verified: Boolean(doc.verified),
@@ -79,198 +61,141 @@ class AuthService {
     return null;
   }
 
-  public async sendVerification(email: string): Promise<{
+  private findMemoryByClerkId(clerkId: string): UserDocument | null {
+    for (const user of this.memoryUsersByEmail.values()) {
+      if (user.clerkId === clerkId) return user;
+    }
+    return null;
+  }
+
+  /**
+   * Idempotently create or update a Portal backend user from a verified Clerk identity.
+   */
+  public async syncClerkUser(input: {
+    clerkId: string;
     email: string;
-    expiresInSeconds: number;
-    deliveredViaSmtp: boolean;
-  }> {
-    const normalizedEmail = email.trim().toLowerCase();
-    const code = String(crypto.randomInt(100000, 999999));
-    const otpHash = await bcrypt.hash(code, BCRYPT_ROUNDS);
-    const otpExpiresAt = new Date(Date.now() + OTP_TTL_MS);
+    name?: string;
+  }): Promise<PublicAuthUser> {
+    const clerkId = input.clerkId.trim();
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const resolvedName =
+      input.name?.trim() || defaultNameFromEmail(normalizedEmail);
 
     const useMongo = await connectMongoIfConfigured();
     if (useMongo) {
-      let existing = await UserModel.findOne({ email: normalizedEmail });
+      let existing = await UserModel.findOne({
+        $or: [{ clerkId }, { email: normalizedEmail }],
+      });
       if (!existing) {
         existing = await UserModel.create({
           userId: generateHashedUserId(),
-          name: defaultNameFromEmail(normalizedEmail),
+          clerkId,
+          name: resolvedName,
           email: normalizedEmail,
-          verified: false,
-          otpHash,
-          otpExpiresAt,
+          verified: true,
         });
       } else {
-        existing.otpHash = otpHash;
-        existing.otpExpiresAt = otpExpiresAt;
-        await existing.save();
+        let dirty = false;
+        if (existing.clerkId !== clerkId) {
+          existing.clerkId = clerkId;
+          dirty = true;
+        }
+        if (existing.email !== normalizedEmail) {
+          existing.email = normalizedEmail;
+          dirty = true;
+        }
+        if (input.name?.trim() && existing.name !== input.name.trim()) {
+          existing.name = input.name.trim();
+          dirty = true;
+        }
+        if (!existing.verified) {
+          existing.verified = true;
+          dirty = true;
+        }
+        if (dirty) {
+          await existing.save();
+        }
       }
-    } else {
-      const existing = this.memoryUsersByEmail.get(normalizedEmail);
-      const now = new Date();
-      if (!existing) {
-        this.memoryUsersByEmail.set(normalizedEmail, {
-          userId: generateHashedUserId(),
-          name: defaultNameFromEmail(normalizedEmail),
-          email: normalizedEmail,
-          verified: false,
-          otpHash,
-          otpExpiresAt,
-          createdAt: now,
-          updatedAt: now,
-        });
-      } else {
-        existing.otpHash = otpHash;
-        existing.otpExpiresAt = otpExpiresAt;
-        existing.updatedAt = now;
-      }
+      return toPublicUser(existing);
     }
 
-    const mailResult = await mailerService.sendVerificationCode(
-      normalizedEmail,
-      code,
-    );
-
-    return {
-      email: normalizedEmail,
-      expiresInSeconds: Math.floor(OTP_TTL_MS / 1000),
-      deliveredViaSmtp: mailResult.deliveredViaSmtp,
-    };
-  }
-
-  public async verifyEmail(input: {
-    email: string;
-    code: string;
-    password?: string;
-    name?: string;
-  }): Promise<PublicAuthUser> {
-    const normalizedEmail = input.email.trim().toLowerCase();
-    const useMongo = await connectMongoIfConfigured();
-
-    if (useMongo) {
-      const user = await UserModel.findOne({ email: normalizedEmail });
-      if (!user || !user.otpHash || !user.otpExpiresAt) {
-        throw new ApiError(400, "No pending verification found for this email");
-      }
-      if (user.otpExpiresAt.getTime() < Date.now()) {
-        throw new ApiError(400, "Verification code has expired");
-      }
-      const match = await bcrypt.compare(input.code.trim(), user.otpHash);
-      if (!match) {
-        throw new ApiError(400, "Invalid verification code");
-      }
-
-      user.verified = true;
-      user.otpHash = undefined;
-      user.otpExpiresAt = undefined;
-      if (input.name?.trim()) user.name = input.name.trim();
-      if (input.password) {
-        user.passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
-      }
-      await user.save();
-      return toPublicUser(user);
+    const existing =
+      this.findMemoryByClerkId(clerkId) ??
+      this.memoryUsersByEmail.get(normalizedEmail) ??
+      null;
+    const now = new Date();
+    if (!existing) {
+      const doc: UserDocument = {
+        userId: generateHashedUserId(),
+        clerkId,
+        name: resolvedName,
+        email: normalizedEmail,
+        verified: true,
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.memoryUsersByEmail.set(normalizedEmail, doc);
+      return toPublicUser(doc);
     }
 
-    const memUser = this.memoryUsersByEmail.get(normalizedEmail);
-    if (!memUser || !memUser.otpHash || !memUser.otpExpiresAt) {
-      throw new ApiError(400, "No pending verification found for this email");
+    if (existing.email !== normalizedEmail) {
+      this.memoryUsersByEmail.delete(existing.email);
+      existing.email = normalizedEmail;
+      this.memoryUsersByEmail.set(normalizedEmail, existing);
     }
-    if (memUser.otpExpiresAt.getTime() < Date.now()) {
-      throw new ApiError(400, "Verification code has expired");
-    }
-    const match = await bcrypt.compare(input.code.trim(), memUser.otpHash);
-    if (!match) {
-      throw new ApiError(400, "Invalid verification code");
-    }
-
-    memUser.verified = true;
-    memUser.otpHash = undefined;
-    memUser.otpExpiresAt = undefined;
-    if (input.name?.trim()) memUser.name = input.name.trim();
-    if (input.password) {
-      memUser.passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
-    }
-    memUser.updatedAt = new Date();
-    return toPublicUser(memUser);
+    existing.clerkId = clerkId;
+    if (input.name?.trim()) existing.name = input.name.trim();
+    existing.verified = true;
+    existing.updatedAt = now;
+    return toPublicUser(existing);
   }
 
   public async register(input: {
     name?: string;
     email: string;
-    password?: string;
+    clerkId?: string;
   }): Promise<PublicAuthUser> {
     const normalizedEmail = input.email.trim().toLowerCase();
-    const passwordHash = input.password
-      ? await bcrypt.hash(input.password, BCRYPT_ROUNDS)
-      : undefined;
-    const displayName = input.name?.trim() || defaultNameFromEmail(normalizedEmail);
-    const userId = generateHashedUserId();
+    const resolvedName =
+      input.name?.trim() || defaultNameFromEmail(normalizedEmail);
+
+    if (input.clerkId?.trim()) {
+      return this.syncClerkUser({
+        clerkId: input.clerkId,
+        email: normalizedEmail,
+        name: resolvedName,
+      });
+    }
 
     const useMongo = await connectMongoIfConfigured();
     if (useMongo) {
       const existing = await UserModel.findOne({ email: normalizedEmail });
       if (existing) {
-        if (!input.password) {
-          if (input.name?.trim() && existing.name !== input.name.trim()) {
-            existing.name = input.name.trim();
-            await existing.save();
-          }
-          return toPublicUser(existing);
-        }
         throw new ApiError(409, "An account with this email already exists");
       }
       const created = await UserModel.create({
-        userId,
-        name: displayName,
+        userId: generateHashedUserId(),
+        name: resolvedName,
         email: normalizedEmail,
-        ...(passwordHash ? { passwordHash } : {}),
         verified: true,
       });
       return toPublicUser(created);
     }
 
-    const existingMem = this.memoryUsersByEmail.get(normalizedEmail);
-    if (existingMem) {
-      if (!input.password) {
-        return toPublicUser(existingMem);
-      }
+    if (this.memoryUsersByEmail.has(normalizedEmail)) {
       throw new ApiError(409, "An account with this email already exists");
     }
     const now = new Date();
     const doc: UserDocument = {
-      userId,
-      name: displayName,
+      userId: generateHashedUserId(),
+      name: resolvedName,
       email: normalizedEmail,
-      ...(passwordHash ? { passwordHash } : {}),
       verified: true,
       createdAt: now,
       updatedAt: now,
     };
     this.memoryUsersByEmail.set(normalizedEmail, doc);
     return toPublicUser(doc);
-  }
-
-  public async login(input: {
-    email: string;
-    password: string;
-  }): Promise<PublicAuthUser> {
-    const normalizedEmail = input.email.trim().toLowerCase();
-    const useMongo = await connectMongoIfConfigured();
-
-    const user = useMongo
-      ? await UserModel.findOne({ email: normalizedEmail })
-      : (this.memoryUsersByEmail.get(normalizedEmail) ?? null);
-
-    if (!user || !user.passwordHash) {
-      throw new ApiError(401, "Invalid email or password");
-    }
-    const valid = await bcrypt.compare(input.password, user.passwordHash);
-    if (!valid) {
-      throw new ApiError(401, "Invalid email or password");
-    }
-
-    return toPublicUser(user);
   }
 
   public async listUsers(): Promise<PublicAuthUser[]> {
@@ -294,7 +219,7 @@ class AuthService {
 
   public async updateUser(
     userId: string,
-    updates: { name?: string; email?: string; password?: string },
+    updates: { name?: string; email?: string },
   ): Promise<PublicAuthUser | null> {
     const useMongo = await connectMongoIfConfigured();
     if (useMongo) {
@@ -302,9 +227,6 @@ class AuthService {
       if (!doc) return null;
       if (updates.name?.trim()) doc.name = updates.name.trim();
       if (updates.email?.trim()) doc.email = updates.email.trim().toLowerCase();
-      if (updates.password) {
-        doc.passwordHash = await bcrypt.hash(updates.password, BCRYPT_ROUNDS);
-      }
       await doc.save();
       return toPublicUser(doc);
     }
@@ -320,9 +242,6 @@ class AuthService {
         this.memoryUsersByEmail.set(nextEmail, mem);
       }
     }
-    if (updates.password) {
-      mem.passwordHash = await bcrypt.hash(updates.password, BCRYPT_ROUNDS);
-    }
     mem.updatedAt = new Date();
     return toPublicUser(mem);
   }
@@ -337,26 +256,6 @@ class AuthService {
     if (!mem) return false;
     this.memoryUsersByEmail.delete(mem.email);
     return true;
-  }
-
-  public signToken(user: PublicAuthUser): string {
-    const payload: JwtPayload = {
-      userId: user.userId,
-      name: user.name,
-      email: user.email,
-    };
-    return jwt.sign(payload, getAuthSecret(), { expiresIn: "7d" });
-  }
-
-  public verifyToken(token: string | undefined): JwtPayload | null {
-    if (!token) return null;
-    try {
-      const decoded = jwt.verify(token, getAuthSecret()) as JwtPayload;
-      if (!decoded?.userId || !decoded?.email) return null;
-      return decoded;
-    } catch {
-      return null;
-    }
   }
 }
 

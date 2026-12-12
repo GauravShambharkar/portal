@@ -3,12 +3,10 @@ import { envConfig } from "../config/env.config.js";
 
 export interface UserDocument {
   userId: string;
+  clerkId?: string;
   name: string;
   email: string;
-  passwordHash?: string;
   verified: boolean;
-  otpHash?: string;
-  otpExpiresAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -16,6 +14,13 @@ export interface UserDocument {
 const UserSchema = new Schema<UserDocument>(
   {
     userId: { type: String, required: true, unique: true, index: true },
+    clerkId: {
+      type: String,
+      required: false,
+      unique: true,
+      sparse: true,
+      index: true,
+    },
     name: { type: String, required: true, trim: true },
     email: {
       type: String,
@@ -25,10 +30,7 @@ const UserSchema = new Schema<UserDocument>(
       trim: true,
       index: true,
     },
-    passwordHash: { type: String, required: false },
-    verified: { type: Boolean, default: false },
-    otpHash: { type: String, required: false },
-    otpExpiresAt: { type: Date, required: false },
+    verified: { type: Boolean, default: true },
   },
   { timestamps: true },
 );

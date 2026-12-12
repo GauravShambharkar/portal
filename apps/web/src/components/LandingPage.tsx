@@ -3,6 +3,12 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  Show,
+  SignInButton,
+  SignUpButton,
+  useAuth,
+} from "@clerk/nextjs";
 import { Button } from "@ui-sdk/react/button";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import { useAuthStore } from "@/store/useAuthStore";
@@ -24,27 +30,28 @@ interface LandingPageProps {
 
 export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
   const router = useRouter();
+  const { isSignedIn } = useAuth();
   const user = useAuthStore((s) => s.user);
   const hydrate = useAuthStore((s) => s.hydrate);
   const clearSession = useAuthStore((s) => s.clearSession);
 
   useEffect(() => {
-    void hydrate();
-  }, [hydrate]);
-
-  const handleLogout = async () => {
-    await clearSession();
-  };
+    if (isSignedIn) {
+      void hydrate();
+    } else if (isSignedIn === false) {
+      void clearSession();
+    }
+  }, [isSignedIn, hydrate, clearSession]);
 
   const handleDownloadManifest = async () => {
-    if (!user) {
-      router.push("/login?next=download");
+    if (!isSignedIn) {
+      router.push("/auth?next=download");
       return;
     }
     const res = await fetch("/download-manifest", { credentials: "include" });
     if (res.status === 401) {
       await clearSession();
-      router.push("/login?next=download");
+      router.push("/auth?next=download");
       return;
     }
     if (!res.ok) {
@@ -80,23 +87,24 @@ export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
           </Link>
 
           <div className="nav-right">
-            {user ? (
-              <>
-                <Link className="btn-ghost" href="/sessions">
-                  Sessions
-                </Link>
-                <ProfileMenuModal user={user} />
-              </>
-            ) : (
-              <>
-                <Link className="btn-ghost" href="/login">
+            <Show when="signed-in">
+              <Link className="btn-ghost" href="/sessions">
+                Sessions
+              </Link>
+              {user && <ProfileMenuModal user={user} />}
+            </Show>
+            <Show when="signed-out">
+              <SignInButton forceRedirectUrl="/sessions">
+                <button type="button" className="btn-ghost">
                   Log in
-                </Link>
-                <Link className="btn-primary" href="/register">
+                </button>
+              </SignInButton>
+              <SignUpButton forceRedirectUrl="/sessions">
+                <button type="button" className="btn-primary">
                   Sign up
-                </Link>
-              </>
-            )}
+                </button>
+              </SignUpButton>
+            </Show>
           </div>
         </nav>
 

@@ -20,18 +20,11 @@ import {
   uploadAsset,
 } from "./controllers/session/session.controller.js";
 import {
-  getCurrentUser,
-  loginUser,
-  logoutUser,
-  registerUser,
-  sendVerificationCode,
-  verifyEmailAndSignIn,
-} from "./controllers/auth/auth.controller.js";
-import {
   createUserRecord,
   deleteUserRecord,
   getUserRecord,
   listUserRecords,
+  syncClerkUserRecord,
   updateUserRecord,
 } from "./controllers/user/user.controller.js";
 import { wsHub } from "./services/realtime/wsHub.service.js";
@@ -54,7 +47,8 @@ export function createEngineApp() {
           origin === sameOriginHttps ||
           origin.startsWith("http://127.0.0.1") ||
           origin.startsWith("http://localhost") ||
-          origin === "https://www.figma.com" ||
+          origin === "https://figma.com" ||
+          (origin.startsWith("https://") && origin.endsWith(".figma.com")) ||
           (envConfig.PORTAL_PUBLIC_URL &&
             origin === envConfig.PORTAL_PUBLIC_URL.replace(/\/+$/, ""))
         ) {
@@ -71,14 +65,9 @@ export function createEngineApp() {
 
   app.get("/", getIndex);
   app.get(endpoints.system.health, getHealth);
-  app.post(endpoints.auth.sendVerification, sendVerificationCode);
-  app.post(endpoints.auth.verifyEmail, verifyEmailAndSignIn);
-  app.post(endpoints.auth.register, registerUser);
-  app.post(endpoints.auth.login, loginUser);
-  app.get(endpoints.auth.me, getCurrentUser);
-  app.post(endpoints.auth.logout, logoutUser);
   app.get(endpoints.users.list, listUserRecords);
   app.post(endpoints.users.create, createUserRecord);
+  app.post(endpoints.users.sync, syncClerkUserRecord);
   app.get(endpoints.users.get, getUserRecord);
   app.patch(endpoints.users.update, updateUserRecord);
   app.delete(endpoints.users.delete, deleteUserRecord);

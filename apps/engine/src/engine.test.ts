@@ -31,16 +31,16 @@ describe("Portal Engine API", () => {
     const healthRes = await fetch(`${baseUrl}/health`);
     expect(healthRes.status).toBe(200);
 
-    const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+    const regRes = await fetch(`${baseUrl}/api/users/sync`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        clerkId: "user_test_clerk_123",
         name: "Test User",
         email: "test-engine@portal.local",
-        password: "test-password-123",
       }),
     });
-    expect(regRes.status).toBe(201);
+    expect(regRes.status).toBe(200);
     const registered = (await regRes.json()) as {
       data: { user: { userId: string } };
     };

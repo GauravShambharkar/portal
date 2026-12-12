@@ -18,13 +18,24 @@ export interface RenderedOutput {
   runtimeJs: string;
 }
 
+// Portal orb mark derived from apps/web/public/portalsvg.svg. The rings are
+// thinned out and the stroke widened so the mark stays legible at 16–18px.
+const PORTAL_MARK_SVG = `<svg class="portal-mark" viewBox="0 0 735 658" width="20" height="18" fill="none" aria-hidden="true" focusable="false">
+  <g stroke="currentColor" stroke-width="26" stroke-linecap="round">
+    <ellipse cx="367.5" cy="77.37" rx="186.97" ry="38.68" />
+    <ellipse cx="367.5" cy="167.63" rx="315.92" ry="51.58" />
+    <ellipse cx="367.5" cy="270.79" rx="367.5" ry="51.58" />
+    <ellipse cx="367.5" cy="490" rx="315.92" ry="51.58" />
+    <ellipse cx="367.5" cy="580.26" rx="186.97" ry="38.68" />
+  </g>
+</svg>`;
+
 export function buildPreviewRuntimeJs(sessionId: string, revision: number): string {
   const safeSession = JSON.stringify(sessionId);
   return `(function () {
   var sessionId = ${safeSession};
   var currentRevision = ${revision};
   var statusEl = document.getElementById("portal-status-pill");
-  var dotEl = document.getElementById("portal-fab-dot");
   var stageEl = document.getElementById("portal-stage");
   var frameEl = document.getElementById("portal-frame");
   var toggleGroup = document.getElementById("portal-mode-group");
@@ -37,20 +48,44 @@ export function buildPreviewRuntimeJs(sessionId: string, revision: number): stri
       statusEl.textContent = text;
       statusEl.setAttribute("data-state", state);
     }
-    if (dotEl) {
-      dotEl.setAttribute("data-state", state);
-    }
+  }
+
+  function setStageOverflow(mode) {
+    if (!stageEl) return;
+    var allowHorizontalScroll =
+      mode === "actual" || String(mode).indexOf("preset:") === 0;
+    stageEl.setAttribute("data-overflow", allowHorizontalScroll ? "scroll" : "clip");
+    stageEl.style.overflowX = allowHorizontalScroll ? "auto" : "hidden";
+    if (!allowHorizontalScroll) stageEl.scrollLeft = 0;
+  }
+
+  function fitZoomToStage(availW, origW) {
+    if (!frameEl) return;
+    var applied = Number(frameEl.style.zoom) || 1;
+    if (!isFinite(applied) || applied <= 0) applied = 1;
+    var renderedW = frameEl.getBoundingClientRect().width || origW * applied;
+    if (renderedW <= availW + 0.5) return;
+    var corrected = applied * (availW / renderedW);
+    frameEl.style.zoom = Math.max(0.05, corrected).toFixed(4);
   }
 
   function applyScaleValue(val) {
     if (!frameEl || !stageEl || !val) return;
     var origW = Number(frameEl.getAttribute("data-width")) || 1440;
+    var availW = Math.max(
+      320,
+      Math.min(
+        stageEl.clientWidth || window.innerWidth,
+        document.documentElement.clientWidth || window.innerWidth,
+      ),
+    );
+
+    setStageOverflow(val);
     frameEl.style.transform = "none";
     frameEl.style.zoom = "1";
 
     if (val === "fit") {
       currentMode = "fit";
-      var availW = Math.max(320, stageEl.clientWidth);
       var fitScale = Math.min(1, availW / origW);
       frameEl.style.width = origW + "px";
       frameEl.style.zoom = fitScale.toFixed(4);
@@ -63,9 +98,10 @@ export function buildPreviewRuntimeJs(sessionId: string, revision: number): stri
       frameEl.style.width = currentPresetWidth + "px";
     } else {
       currentMode = "full";
-      var fullScale = stageEl.clientWidth / origW;
+      var fullScale = availW / origW;
       frameEl.style.width = origW + "px";
       frameEl.style.zoom = fullScale.toFixed(4);
+      fitZoomToStage(availW, origW);
     }
   }
 
@@ -88,6 +124,17 @@ export function buildPreviewRuntimeJs(sessionId: string, revision: number): stri
   });
 
   applyScaleValue("full");
+  requestAnimationFrame(function () {
+    applyScaleValue(currentMode);
+  });
+  window.addEventListener("load", function () {
+    applyScaleValue(currentMode);
+  });
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () {
+      applyScaleValue(currentMode);
+    }).catch(function () {});
+  }
 
   var pollTimer = null;
 
@@ -182,12 +229,18 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
       padding: 0;
       width: 100%;
       background: #ffffff;
+      overflow-x: hidden;
+      overscroll-behavior-x: none;
     }
     .portal-stage {
       margin: 0;
       padding: 0;
       width: 100%;
       min-height: 100vh;
+      overflow-x: hidden;
+      overscroll-behavior-x: contain;
+    }
+    .portal-stage[data-overflow="scroll"] {
       overflow-x: auto;
     }
     .portal-frame {
@@ -206,30 +259,38 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
       z-index: 99999;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       font-size: 12px;
-      color: #111827;
-      --ease-out: cubic-bezier(0.23, 1, 0.3, 1);
+      color: #f9fafb;
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --portal-ink: #f9fafb;
+      --portal-ink-muted: oklch(1 0 0 / 0.64);
+      --portal-surface: linear-gradient(180deg, rgba(16, 32, 70, 0.96) 0%, rgba(11, 20, 36, 0.98) 100%);
+      --portal-chip: oklch(1 0 0 / 0.07);
+      --portal-chip-hover: oklch(1 0 0 / 0.14);
       --portal-ring:
-        0px 0px 0px 1px oklch(0 0 0 / 0.06),
-        0px 1px 2px -1px oklch(0 0 0 / 0.06),
-        0px 2px 4px 0px oklch(0 0 0 / 0.04);
+        0px 0px 0px 1px oklch(1 0 0 / 0.12),
+        0px 1px 2px -1px oklch(0 0 0 / 0.4),
+        0px 2px 4px 0px oklch(0 0 0 / 0.25);
       --portal-ring-hover:
-        0px 0px 0px 1px oklch(0 0 0 / 0.1),
-        0px 2px 6px -1px oklch(0 0 0 / 0.08),
-        0px 4px 10px 0px oklch(0 0 0 / 0.05);
+        0px 0px 0px 1px oklch(1 0 0 / 0.2),
+        0px 2px 6px -1px oklch(0 0 0 / 0.45),
+        0px 4px 10px 0px oklch(0 0 0 / 0.3);
     }
     .portal-modal {
       width: 276px;
       max-height: calc(100vh - 88px);
       overflow-y: auto;
       overscroll-behavior: contain;
-      background: #ffffff;
+      background: var(--portal-surface);
+      color: var(--portal-ink);
       border: 1px solid transparent;
       border-radius: 22px;
       padding: 12px;
       box-shadow:
-        0px 0px 0px 1px oklch(0 0 0 / 0.06),
-        0px 12px 32px oklch(0 0 0 / 0.12),
-        0px 2px 6px oklch(0 0 0 / 0.04);
+        0px 0px 0px 1px oklch(1 0 0 / 0.14),
+        0px 24px 56px oklch(0 0 0 / 0.55),
+        0px 2px 6px oklch(0 0 0 / 0.18);
+      -webkit-backdrop-filter: blur(20px);
+      backdrop-filter: blur(20px);
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -256,16 +317,17 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
     .portal-title {
       display: block;
       font-weight: 600;
-      color: #111827;
+      color: var(--portal-ink);
       font-size: 13px;
       line-height: 1.25;
+      letter-spacing: -0.01em;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .portal-dims {
       display: block;
-      color: #6b7280;
+      color: var(--portal-ink-muted);
       font-size: 11px;
       font-variant-numeric: tabular-nums;
       margin-top: 2px;
@@ -274,21 +336,22 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
       width: 26px;
       height: 26px;
       border-radius: 9999px;
-      background: #f3f4f6;
+      background: var(--portal-chip);
       border: 1px solid transparent;
-      color: #6b7280;
+      color: var(--portal-ink-muted);
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
       -webkit-tap-highlight-color: transparent;
+      box-shadow: var(--portal-ring);
       transition: background-color 140ms ease, color 140ms ease, transform 140ms var(--ease-out);
     }
     @media (hover: hover) and (pointer: fine) {
       .portal-close:hover {
-        background: #e5e7eb;
-        color: #111827;
+        background: var(--portal-chip-hover);
+        color: var(--portal-ink);
       }
     }
     .portal-close:active {
@@ -310,14 +373,15 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
       display: contents;
     }
     .portal-btn {
-      background: #f9fafb;
-      color: #374151;
+      background: var(--portal-chip);
+      color: var(--portal-ink);
       border: 1px solid transparent;
       box-shadow: var(--portal-ring);
       border-radius: 9999px;
       padding: 6px 10px;
       font-size: 11px;
       font-weight: 500;
+      font-variant-numeric: tabular-nums;
       cursor: pointer;
       text-align: center;
       -webkit-tap-highlight-color: transparent;
@@ -325,8 +389,8 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
     }
     @media (hover: hover) and (pointer: fine) {
       .portal-btn:hover {
-        background: #f3f4f6;
-        color: #111827;
+        background: var(--portal-chip-hover);
+        color: var(--portal-ink);
         box-shadow: var(--portal-ring-hover);
       }
     }
@@ -334,49 +398,81 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
       transform: scale(0.97);
     }
     ui-toggle[data-pressed] .portal-btn {
-      background: #111827;
-      color: #ffffff;
-      box-shadow: 0 0 0 1px #111827;
+      background: #ffffff;
+      color: #0b1424;
+      font-weight: 600;
+      box-shadow:
+        inset 0 1px 0 oklch(1 0 0 / 0.7),
+        0px 0px 0px 1px oklch(0 0 0 / 0.14),
+        0px 2px 4px -1px oklch(0 0 0 / 0.18);
     }
     .portal-badge {
       padding: 3px 8px;
       border-radius: 9999px;
       font-size: 11px;
       font-weight: 500;
-      background: #f3f4f6;
-      color: #4b5563;
+      font-variant-numeric: tabular-nums;
+      background: oklch(1 0 0 / 0.08);
+      color: var(--portal-ink-muted);
+      box-shadow: 0px 0px 0px 1px oklch(1 0 0 / 0.1);
     }
-    .portal-badge[data-state="live"] { background: #ecfdf5; color: #059669; }
+    .portal-badge[data-state="live"] { background: oklch(1 0 0 / 0.1); color: #f9fafb; box-shadow: 0px 0px 0px 1px oklch(1 0 0 / 0.14); }
     .portal-badge[data-state="disconnected"],
-    .portal-badge[data-state="stopped"] { background: #fffbeb; color: #d97706; }
-    .portal-badge[data-state="error"] { background: #fef2f2; color: #dc2626; }
+    .portal-badge[data-state="stopped"] { background: #fffbeb; color: #d97706; box-shadow: 0px 0px 0px 1px oklch(0.7 0.16 80 / 0.2); }
+    .portal-badge[data-state="error"] { background: #fef2f2; color: #dc2626; box-shadow: 0px 0px 0px 1px oklch(0.55 0.22 25 / 0.2); }
     .portal-badge-warn { background: #fffbeb; color: #b45309; }
     .portal-fab {
+      position: relative;
+      overflow: hidden;
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      background: #ffffff;
-      color: #111827;
+      background: linear-gradient(180deg, #262629 0%, #111827 100%);
+      color: #f9fafb;
       border: 1px solid transparent;
       border-radius: 9999px;
       padding: 8px 14px;
       font-size: 12px;
       font-weight: 600;
+      letter-spacing: -0.01em;
       cursor: pointer;
       -webkit-tap-highlight-color: transparent;
       box-shadow:
-        0px 0px 0px 1px oklch(0 0 0 / 0.08),
-        0px 8px 24px oklch(0 0 0 / 0.12),
-        0px 1px 3px oklch(0 0 0 / 0.06);
+        inset 0 1px 0 oklch(1 0 0 / 0.1),
+        0px 0px 0px 1px oklch(0 0 0 / 0.14),
+        0px 2px 4px -1px oklch(0 0 0 / 0.18);
       transition: transform 160ms var(--ease-out), box-shadow 160ms ease;
+    }
+    .portal-fab > * {
+      position: relative;
+      z-index: 1;
+    }
+    .portal-fab::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        110deg,
+        transparent 20%,
+        oklch(1 0 0 / 0.16) 50%,
+        transparent 80%
+      );
+      transform: translateX(-120%);
+      animation: portal-sheen 3s var(--ease-out) infinite;
+      pointer-events: none;
+    }
+    @keyframes portal-sheen {
+      0% { transform: translateX(-120%); }
+      55%, 100% { transform: translateX(120%); }
     }
     @media (hover: hover) and (pointer: fine) {
       .portal-fab:hover {
         transform: translateY(-1px);
         box-shadow:
-          0px 0px 0px 1px oklch(0 0 0 / 0.12),
-          0px 10px 28px oklch(0 0 0 / 0.16),
-          0px 2px 4px oklch(0 0 0 / 0.06);
+          inset 0 1px 0 oklch(1 0 0 / 0.12),
+          0px 0px 0px 1px oklch(1 0 0 / 0.18),
+          0px 10px 28px oklch(0 0 0 / 0.28),
+          0px 2px 4px oklch(0 0 0 / 0.12);
       }
     }
     .portal-fab:active {
@@ -396,16 +492,16 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
       .portal-close:active {
         transform: none;
       }
+      .portal-fab::after {
+        animation: none;
+      }
     }
-    .portal-fab-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 9999px;
-      background: #10b981;
+    .portal-mark {
+      display: block;
+      flex-shrink: 0;
+      color: #f9fafb;
+      opacity: 0.95;
     }
-    .portal-fab-dot[data-state="disconnected"],
-    .portal-fab-dot[data-state="stopped"] { background: #f59e0b; }
-    .portal-fab-dot[data-state="error"] { background: #ef4444; }
     ${options.css}
   </style>
 </head>
@@ -420,7 +516,7 @@ export function buildPreviewDocument(options: PreviewShellOptions): RenderedOutp
     <ui-popover>
       <ui-popover-trigger>
         <button id="portal-fab-toggle" class="portal-fab" type="button" aria-label="Toggle Portal Settings">
-          <span id="portal-fab-dot" class="portal-fab-dot" data-state="live"></span>
+          ${PORTAL_MARK_SVG}
           <span>Portal</span>
         </button>
       </ui-popover-trigger>

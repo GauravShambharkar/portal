@@ -4,21 +4,50 @@ import { ApiError, ApiResponse, userIdSchema } from "@repo/shared";
 import { authService } from "../../services/auth/auth.service.js";
 
 const createUserBodySchema = z.object({
-  name: z.string().trim().min(2).max(80).optional(),
+  clerkId: z.string().trim().min(1).max(128).optional(),
+  name: z.string().trim().min(1).max(80).optional(),
   email: z.string().trim().email("Enter a valid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters").max(128),
+});
+
+const syncClerkUserBodySchema = z.object({
+  clerkId: z.string().trim().min(1, "clerkId is required").max(128),
+  email: z.string().trim().email("Enter a valid email address"),
+  name: z.string().trim().min(1).max(80).optional(),
 });
 
 const updateUserBodySchema = z
   .object({
-    name: z.string().trim().min(2).max(80).optional(),
+    name: z.string().trim().min(1).max(80).optional(),
     email: z.string().trim().email("Enter a valid email address").optional(),
-    password: z.string().min(6).max(128).optional(),
   })
   .refine(
-    (val) => Boolean(val.name || val.email || val.password),
-    "At least one field (name, email, password) is required",
+    (val) => Boolean(val.name || val.email),
+    "At least one field (name, email) is required",
   );
+
+export async function syncClerkUserRecord(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const parsed = syncClerkUserBodySchema.safeParse(req.body);
+  if (!parsed.success) {
+    next(
+      new ApiError(
+        400,
+        parsed.error.issues[0]?.message || "Invalid Clerk user payload",
+      ),
+    );
+    return;
+  }
+
+  try {
+    const user = await authService.syncClerkUser(parsed.data);
+    res.status(200).json(new ApiResponse(200, { user }, "User synced"));
+  } catch (err) {
+    next(err);
+  }
+}
 
 export async function createUserRecord(
   req: Request,

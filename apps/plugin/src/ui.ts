@@ -3,7 +3,40 @@ import { parseFigmaExtractionToIr, type RawFigmaNode } from "@repo/figma-parser"
 
 const LOCAL_ENGINE_URLS = ["http://localhost:4173"];
 const CLOUD_ENGINE_URL = "https://portal-api-ykx7.onrender.com";
+const CLOUD_HEALTH_TIMEOUTS_MS = [12_000, 20_000, 28_000];
+const CLOUD_RETRY_DELAY_MS = 1_200;
+const INJECTED_USER_ID = readInjectedUserId();
 let ENGINE_URL = CLOUD_ENGINE_URL;
+
+function readInjectedUserId(): string | undefined {
+  if (typeof document === "undefined") return undefined;
+  const value =
+    document
+      .querySelector('meta[name="portal-user-id"]')
+      ?.getAttribute("content")
+      ?.trim() ?? "";
+  return /^u-[a-f0-9]{32,}$/.test(value) ? value : undefined;
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+async function fetchWithTimeout(
+  url: string,
+  timeoutMs: number,
+  init?: RequestInit,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      ...init,
+      cache: "no-store",
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 interface ActiveSession {
   sessionId: string;
@@ -54,13 +87,20 @@ let engineConnected = false;
 let isStartingPreview = false;
 let resolveStartPending: (() => void) | null = null;
 let portalUserId: string | undefined;
+// True when the active userId came from the build-time manifest injection.
+// In that case it is baked into dist/ui.html and revocation is meaningless.
+let userIdManagedByManifest = false;
 
 function setSyncStatus(text: string) {
   if (syncStatusEl) syncStatusEl.textContent = text;
 }
 
-async function checkEngineHealth() {
-  if (!statusEl || !statusTextEl) return;
+let healthCheckPromise: Promise<boolean> | null = null;
+let autoRetryTimer: ReturnType<typeof setTimeout> | null = null;
+let autoRetryCount = 0;
+
+async function runHealthCheck(): Promise<boolean> {
+  if (!statusEl || !statusTextEl) return false;
   statusEl.dataset.state = "checking";
   statusTextEl.textContent = "Connecting...";
   if (retryBtn) retryBtn.disabled = true;
@@ -68,47 +108,51 @@ async function checkEngineHealth() {
   try {
     for (const localUrl of LOCAL_ENGINE_URLS) {
       try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 1200);
-        const localRes = await fetch(`${localUrl}/health`, {
-          signal: controller.signal,
-        });
-        clearTimeout(timer);
+        const localRes = await fetchWithTimeout(`${localUrl}/health`, 1_500);
         if (localRes.ok) {
           ENGINE_URL = localUrl;
           engineConnected = true;
           statusTextEl.textContent = "Local";
           statusEl.dataset.state = "connected";
-          updateButtons();
-          return;
+          return true;
         }
       } catch {
         // try next local host or fall back to cloud engine
       }
     }
 
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 10000);
-      const cloudRes = await fetch(`${CLOUD_ENGINE_URL}/health`, {
-        signal: controller.signal,
-      });
-      clearTimeout(timer);
-      if (cloudRes.ok) {
-        ENGINE_URL = CLOUD_ENGINE_URL;
-        engineConnected = true;
-        statusTextEl.textContent = "Connected";
-        statusEl.dataset.state = "connected";
-      } else {
-        engineConnected = false;
-        statusTextEl.textContent = "Disconnected";
-        statusEl.dataset.state = "disconnected";
+    // Render's free tier sleeps. A cold start can take 30-50s, so make a few
+    // patient attempts instead of failing on the first 10s timeout.
+    for (let attempt = 0; attempt < CLOUD_HEALTH_TIMEOUTS_MS.length; attempt += 1) {
+      statusTextEl.textContent =
+        attempt === 0
+          ? "Waking server..."
+          : `Waking server... (${attempt + 1}/${CLOUD_HEALTH_TIMEOUTS_MS.length})`;
+      try {
+        const cloudRes = await fetchWithTimeout(
+          `${CLOUD_ENGINE_URL}/health`,
+          CLOUD_HEALTH_TIMEOUTS_MS[attempt],
+        );
+        if (cloudRes.ok) {
+          ENGINE_URL = CLOUD_ENGINE_URL;
+          engineConnected = true;
+          statusTextEl.textContent = "Connected";
+          statusEl.dataset.state = "connected";
+          autoRetryCount = 0;
+          return true;
+        }
+      } catch {
+        // retry below
       }
-    } catch {
-      engineConnected = false;
-      statusTextEl.textContent = "Disconnected";
-      statusEl.dataset.state = "disconnected";
+      if (attempt < CLOUD_HEALTH_TIMEOUTS_MS.length - 1) {
+        await sleep(CLOUD_RETRY_DELAY_MS * (attempt + 1));
+      }
     }
+
+    engineConnected = false;
+    statusTextEl.textContent = "Server asleep · Retry";
+    statusEl.dataset.state = "disconnected";
+    return false;
   } finally {
     if (retryBtn) retryBtn.disabled = false;
     updateButtons();
@@ -118,13 +162,36 @@ async function checkEngineHealth() {
   }
 }
 
+function checkEngineHealth(): Promise<boolean> {
+  if (healthCheckPromise) return healthCheckPromise;
+  healthCheckPromise = runHealthCheck().finally(() => {
+    healthCheckPromise = null;
+  });
+  return healthCheckPromise;
+}
+
+function scheduleAutoRetry(): void {
+  if (autoRetryTimer || engineConnected || autoRetryCount >= 2) return;
+  autoRetryCount += 1;
+  autoRetryTimer = setTimeout(() => {
+    autoRetryTimer = null;
+    void checkEngineHealth().then((ok) => {
+      if (!ok) scheduleAutoRetry();
+    });
+  }, 4_000);
+}
+
 function renderUserLockState() {
   const hasUser = Boolean(portalUserId);
   if (authUnlockedEl) authUnlockedEl.hidden = hasUser;
   if (authLockedEl) authLockedEl.hidden = !hasUser;
   if (lockedUserLabelEl && portalUserId) {
-    lockedUserLabelEl.textContent = `Locked · ${portalUserId.slice(0, 8)}…${portalUserId.slice(-4)}`;
+    const base = `Locked · ${portalUserId.slice(0, 8)}…${portalUserId.slice(-4)}`;
+    lockedUserLabelEl.textContent = userIdManagedByManifest
+      ? `${base} · auto`
+      : base;
   }
+  if (revokeUserBtn) revokeUserBtn.hidden = userIdManagedByManifest;
 }
 
 function updateButtons() {
@@ -154,13 +221,15 @@ async function verifyAndLockUserId() {
 
   try {
     setSyncStatus("Verifying User ID...");
-    let res = await fetch(
+    let res = await fetchWithTimeout(
       `${ENGINE_URL}/api/users/${encodeURIComponent(candidate)}`,
+      8_000,
     );
     if (res.status === 404 && ENGINE_URL !== CLOUD_ENGINE_URL) {
       try {
-        const cloudRes = await fetch(
+        const cloudRes = await fetchWithTimeout(
           `${CLOUD_ENGINE_URL}/api/users/${encodeURIComponent(candidate)}`,
+          12_000,
         );
         if (cloudRes.ok) {
           res = cloudRes;
@@ -181,6 +250,7 @@ async function verifyAndLockUserId() {
       return;
     }
     portalUserId = candidate;
+    userIdManagedByManifest = candidate === INJECTED_USER_ID;
     if (userIdInputEl) userIdInputEl.value = "";
     parent.postMessage(
       { pluginMessage: { type: "user.save", userId: candidate } },
@@ -194,16 +264,19 @@ async function verifyAndLockUserId() {
   }
 }
 
-async function validateStoredUserId() {
+async function validateStoredUserId(): Promise<void> {
   if (!engineConnected || !portalUserId) return;
+  const candidate = portalUserId;
   try {
-    let res = await fetch(
-      `${ENGINE_URL}/api/users/${encodeURIComponent(portalUserId)}`,
+    let res = await fetchWithTimeout(
+      `${ENGINE_URL}/api/users/${encodeURIComponent(candidate)}`,
+      8_000,
     );
     if (res.status === 404 && ENGINE_URL !== CLOUD_ENGINE_URL) {
       try {
-        const cloudRes = await fetch(
-          `${CLOUD_ENGINE_URL}/api/users/${encodeURIComponent(portalUserId)}`,
+        const cloudRes = await fetchWithTimeout(
+          `${CLOUD_ENGINE_URL}/api/users/${encodeURIComponent(candidate)}`,
+          12_000,
         );
         if (cloudRes.ok) {
           res = cloudRes;
@@ -215,12 +288,34 @@ async function validateStoredUserId() {
         // ignore cloud fallback errors
       }
     }
+
+    if (res.status === 404) {
+      setSyncStatus("User ID not found · Register on Portal first");
+      return;
+    }
+    if (!res.ok) {
+      if (res.status >= 500) {
+        setSyncStatus("Service temporarily unavailable · Try again shortly");
+      }
+      return;
+    }
+    if (!activeSession) {
+      setSyncStatus(
+        userIdManagedByManifest
+          ? "User ID linked automatically · Ready to preview"
+          : "User ID locked · Ready to preview",
+      );
+    }
   } catch {
     // ignore transient network check errors
   }
 }
 
 function revokeLockedUserId(message = "User ID revoked · Enter a valid User ID") {
+  if (userIdManagedByManifest) {
+    setSyncStatus("User ID comes from the plugin manifest · Rebuild to change");
+    return;
+  }
   if (activeSession) {
     void stopPreviewFlow();
   }
@@ -487,7 +582,10 @@ stopUiBtn?.addEventListener("action", (event) => {
 
 retryUiBtn?.addEventListener("action", (event) => {
   const custom = event as CustomEvent<{ waitUntil?: (p: Promise<unknown>) => void }>;
-  const p = checkEngineHealth();
+  autoRetryCount = 0;
+  const p = checkEngineHealth().then((ok) => {
+    if (!ok) scheduleAutoRetry();
+  });
   custom.detail?.waitUntil?.(p);
 });
 
@@ -506,13 +604,33 @@ window.onmessage = (event: MessageEvent) => {
   if (!msg) return;
 
   if (msg.type === "user.ready") {
-    portalUserId = typeof msg.userId === "string" ? msg.userId : undefined;
+    const storedUserId =
+      typeof msg.userId === "string" && /^u-[a-f0-9]{32,}$/.test(msg.userId)
+        ? msg.userId
+        : undefined;
+    // A userId baked in at build time is authoritative; a stale manual lock
+    // from an earlier build must not override it.
+    portalUserId = INJECTED_USER_ID ?? storedUserId;
+    userIdManagedByManifest = Boolean(INJECTED_USER_ID);
+    if (INJECTED_USER_ID && storedUserId !== INJECTED_USER_ID) {
+      // Persist it so the sandbox can keep using it even if the meta tag is
+      // removed later.
+      parent.postMessage(
+        { pluginMessage: { type: "user.save", userId: INJECTED_USER_ID } },
+        "*",
+      );
+    }
     renderUserLockState();
     updateButtons();
     if (!portalUserId) {
       setSyncStatus("Enter your registered User ID to start");
+    } else if (userIdManagedByManifest) {
+      setSyncStatus("User ID linked automatically · Ready to preview");
+      if (engineConnected) void validateStoredUserId();
     } else if (engineConnected) {
       void validateStoredUserId();
+    } else {
+      setSyncStatus("User ID loaded · Connecting...");
     }
     return;
   }
@@ -545,4 +663,6 @@ if (typeof ResizeObserver !== "undefined") {
 
 notifySize();
 parent.postMessage({ pluginMessage: { type: "plugin.init" } }, "*");
-void checkEngineHealth();
+void checkEngineHealth().then((ok) => {
+  if (!ok) scheduleAutoRetry();
+});

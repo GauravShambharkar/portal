@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Trash2 } from "lucide-react";
 import { Button } from "@ui-sdk/react/button";
@@ -48,6 +48,21 @@ export function WorkspacePage({
 }: WorkspacePageProps) {
   const [sessions, setSessions] =
     useState<WorkspaceSessionItem[]>(initialSessions);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("download") === "1") {
+      url.searchParams.delete("download");
+      window.history.replaceState({}, "", url.pathname + url.search);
+      const link = document.createElement("a");
+      link.href = "/download-manifest";
+      link.download = "manifest.json";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
+  }, []);
 
   const profileUser = {
     userId: dbUser?.userId ?? userId,

@@ -104,3 +104,29 @@ transfer. - Preview root deleted or no longer accessible.
 
 Provide a clear message and a recovery action instead of silently
 failing.
+
+## 9. Account linking (userId)
+
+Previews are private to a user's Portal `userId`. Users should not have to
+paste or revoke it by hand.
+
+Figma does not expose custom `manifest.json` fields to plugin code at
+runtime, so the `userId` is baked into the UI bundle during the build:
+
+1.  The authenticated `/download-manifest` download writes the signed-in
+    user's `userId` into the generated `manifest.json`.
+2.  `npm run build -w @repo/plugin` runs `scripts/bundleUi.mjs`, which
+    reads `userId` in this order:
+    -   `PORTAL_USER_ID` environment variable,
+    -   `apps/plugin/portal.config.json` (`{ "userId": "u-…" }`, copy from
+        `portal.config.example.json`; git-ignored),
+    -   `apps/plugin/manifest.json` (`userId` field).
+3.  The value is emitted as
+    `<meta name="portal-user-id" content="…">` in `dist/ui.html`. `ui.ts`
+    reads it on boot, validates it against the engine, and locks the
+    plugin automatically.
+
+When a `userId` is injected, the Revoke control is hidden because the
+identity is owned by the build. If no `userId` is available the plugin
+keeps the manual paste / lock / revoke fallback.
+

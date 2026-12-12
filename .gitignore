@@ -6,5 +6,6 @@ build/
 .env.local
 portal-data/
 *.log
+apps/plugin/portal.config.json
 .DS_Store
 

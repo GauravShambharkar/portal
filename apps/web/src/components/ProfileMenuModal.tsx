@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useClerk } from "@clerk/nextjs";
 import { Check, Clock, Copy, LogOut, User } from "lucide-react";
 import { Button } from "@ui-sdk/react/button";
 import {
@@ -24,7 +24,7 @@ interface ProfileMenuModalProps {
 }
 
 export function ProfileMenuModal({ user }: ProfileMenuModalProps) {
-  const router = useRouter();
+  const { signOut } = useClerk();
   const clearSession = useAuthStore((s) => s.clearSession);
   const [open, setOpen] = useState(false);
 
@@ -45,8 +45,7 @@ export function ProfileMenuModal({ user }: ProfileMenuModalProps) {
   const handleLogout = async () => {
     await clearSession();
     setOpen(false);
-    router.push("/");
-    router.refresh();
+    await signOut({ redirectUrl: "/" });
   };
 
   return (

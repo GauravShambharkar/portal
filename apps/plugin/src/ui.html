@@ -53,6 +53,14 @@
       align-items: center;
       gap: 6px;
     }
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      color: var(--ink);
+      opacity: 0.9;
+      flex-shrink: 0;
+    }
+    .brand-mark svg { display: block; }
     .status-pill {
       display: inline-flex;
       align-items: center;
@@ -66,7 +74,7 @@
     }
     .status-pill[data-state="connected"] {
       background: transparent;
-      color: #059669;
+      color: rgba(88, 239, 68, 0.14);;
       padding-inline: 0;
     }
     .status-pill[data-state="disconnected"] {
@@ -214,7 +222,7 @@
     .locked-status {
       font-size: 11px;
       font-weight: 500;
-      color: #059669;
+      color: var(--ink);
     }
     .meta-line {
       font-size: 11px;
@@ -239,6 +247,17 @@
 <body>
   <div class="bar">
     <div class="brand-row">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 735 658" width="18" height="16" fill="none" focusable="false">
+          <g stroke="currentColor" stroke-width="26" stroke-linecap="round">
+            <ellipse cx="367.5" cy="77.37" rx="186.97" ry="38.68" />
+            <ellipse cx="367.5" cy="167.63" rx="315.92" ry="51.58" />
+            <ellipse cx="367.5" cy="270.79" rx="367.5" ry="51.58" />
+            <ellipse cx="367.5" cy="490" rx="315.92" ry="51.58" />
+            <ellipse cx="367.5" cy="580.26" rx="186.97" ry="38.68" />
+          </g>
+        </svg>
+      </span>
       <span id="engine-status" class="status-pill" data-state="checking">
         <span class="dot"></span>
         <span class="spinner" aria-hidden="true"></span>

@@ -6,7 +6,13 @@ import {
   getCredentialsFromDb,
   saveCredentialsToDb,
 } from "@/lib/db";
-import type { AuthUser } from "@/components/AuthFormCard";
+
+export interface AuthUser {
+  userId: string;
+  name: string;
+  email: string;
+  verified?: boolean;
+}
 
 interface AuthState {
   user: AuthUser | null;
@@ -48,14 +54,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch {
       // ignore IndexedDB delete errors
     }
-    try {
-      await fetch("/api/auth/logout", {
-        method: "POST",
-        credentials: "include",
-      });
-    } catch {
-      // ignore network errors on logout
-    }
   },
 
   hydrate: async () => {
@@ -77,7 +75,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
 
     try {
-      const res = await fetch("/api/auth/me", { credentials: "include" });
+      const res = await fetch("/api/users/me", { credentials: "include" });
       if (res.ok) {
         const json = (await res.json()) as { data?: { user?: AuthUser } };
         if (json?.data?.user) {
