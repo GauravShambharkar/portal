@@ -5,7 +5,8 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", "build/**"]
+      // "outputs": ["dist/**", "build/**"]
+       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
       // "env": ["CLERK_PUBLISHABLE_KEY", "CLERK_SECRET_KEY"]
     },
     "typecheck": {
