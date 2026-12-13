@@ -4,7 +4,9 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", "build/**"]
+      "outputs": ["dist/**", "build/**"],
+      // "env": ["CLERK_PUBLISHABLE_KEY", "CLERK_SECRET_KEY"]
+      "globalEnv": ["*"]
     },
     "typecheck": {
       "dependsOn": ["^build"],
