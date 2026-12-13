@@ -30,18 +30,20 @@ interface LandingPageProps {
 
 export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
   const router = useRouter();
-  const { isSignedIn } = useAuth();
+  const { isSignedIn, isLoaded } = useAuth();
   const user = useAuthStore((s) => s.user);
   const hydrate = useAuthStore((s) => s.hydrate);
   const clearSession = useAuthStore((s) => s.clearSession);
 
   useEffect(() => {
-    if (isSignedIn) {
-      void hydrate();
-    } else if (isSignedIn === false) {
-      void clearSession();
+    if (isLoaded) {
+      if (isSignedIn) {
+        void hydrate();
+      } else if (isSignedIn === false) {
+        void clearSession();
+      }
     }
-  }, [isSignedIn, hydrate, clearSession]);
+  }, [isLoaded, isSignedIn, hydrate, clearSession]);
 
   const handleDownloadManifest = async () => {
     if (!isSignedIn) {
@@ -87,24 +89,41 @@ export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
           </Link>
 
           <div className="nav-right">
-            <Show when="signed-in">
-              <Link className="btn-ghost" href="/sessions">
-                Sessions
-              </Link>
-              {user && <ProfileMenuModal user={user} />}
-            </Show>
-            <Show when="signed-out">
-              <SignInButton forceRedirectUrl="/sessions">
-                <button type="button" className="btn-ghost">
-                  Log in
-                </button>
-              </SignInButton>
-              <SignUpButton forceRedirectUrl="/sessions">
-                <button type="button" className="btn-primary">
-                  Sign up
-                </button>
-              </SignUpButton>
-            </Show>
+            {!isLoaded ? (
+              // Show login/signup buttons while Clerk is loading
+              <Show when="signed-out">
+                <SignInButton forceRedirectUrl="/sessions">
+                  <button type="button" className="btn-ghost">
+                    Log in
+                  </button>
+                </SignInButton>
+                <SignUpButton forceRedirectUrl="/sessions">
+                  <button type="button" className="btn-primary">
+                    Sign up
+                  </button>
+                </SignUpButton>
+              </Show>
+            ) : isSignedIn ? (
+              <Show when="signed-in">
+                <Link className="btn-ghost" href="/sessions">
+                  Sessions
+                </Link>
+                {user && <ProfileMenuModal user={user} />}
+              </Show>
+            ) : (
+              <Show when="signed-out">
+                <SignInButton forceRedirectUrl="/sessions">
+                  <button type="button" className="btn-ghost">
+                    Log in
+                  </button>
+                </SignInButton>
+                <SignUpButton forceRedirectUrl="/sessions">
+                  <button type="button" className="btn-primary">
+                    Sign up
+                  </button>
+                </SignUpButton>
+              </Show>
+            )}
           </div>
         </nav>
 
