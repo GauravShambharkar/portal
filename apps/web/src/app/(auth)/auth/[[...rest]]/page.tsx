@@ -37,12 +37,12 @@ function AuthPageContent() {
       : null;
 
   return (
-    <section className="landing-shell min-h-screen p-3 text-white antialiased [font-synthesis:none]">
-      <div className="grid min-h-[calc(100vh-1.5rem)] gap-4 lg:grid-cols-[0.94fr_1.06fr]">
+    <section className="landing-shell min-h-screen p-2 text-white antialiased sm:p-3 [font-synthesis:none]">
+      <div className="grid w-full min-h-[calc(100vh-1rem)] gap-4 sm:min-h-[calc(100vh-1.5rem)] lg:grid-cols-[0.94fr_1.06fr]">
         {/* Left Side - Clerk Preconfigured Auth */}
-        <div className="flex min-h-[600px] flex-col justify-start rounded-[22px] border border-transparent bg-white/[0.04] px-6 pt-8 pb-6 shadow-[0_0_0_1px_rgba(255,255,255,0.12)] backdrop-blur-md lg:min-h-0 lg:px-10 lg:pt-12 lg:pb-8 xl:px-14">
-          <div className="mx-auto w-full max-w-[485px]">
-            <div className="mb-4 flex items-center justify-between gap-4">
+        <div className="flex w-full flex-col rounded-[22px] border border-transparent bg-white/[0.04] px-3 pt-4 pb-6 shadow-[0_0_0_1px_rgba(255,255,255,0.12)] backdrop-blur-md sm:min-h-[500px] sm:px-6 sm:pt-8 lg:min-h-0 lg:px-8 lg:pt-12 lg:pb-8 xl:px-12">
+          <div className="mx-auto w-full">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <Link
                 href="/"
                 className="inline-flex items-center gap-2 text-[13px] font-medium text-white/70 transition-colors hover:text-white"
@@ -91,7 +91,7 @@ function AuthPageContent() {
               </div>
             )}
 
-            <div className="flex min-h-[430px] items-start justify-center">
+            <div className="flex w-full justify-center">
               {mode === "sign-up" ? (
                 <SignUp
                   routing="hash"
@@ -110,7 +110,7 @@ function AuthPageContent() {
         </div>
 
         {/* Right Side - Brand Backdrop */}
-        <div className="relative hidden min-h-[680px] flex-col overflow-hidden rounded-[22px] border border-transparent bg-[#0b1424] p-8 text-white shadow-[0_0_0_1px_rgba(255,255,255,0.12)] sm:p-12 lg:flex lg:min-h-0 lg:p-14">
+        <div className="relative hidden min-h-[680px] flex-col overflow-hidden rounded-[22px] border border-transparent bg-[#0b1424] p-6 text-white shadow-[0_0_0_1px_rgba(255,255,255,0.12)] lg:flex lg:min-h-0 lg:p-12">
           <div className="pointer-events-none absolute inset-0 z-0">
             <img
               src="/light-rails-portal.gif"
