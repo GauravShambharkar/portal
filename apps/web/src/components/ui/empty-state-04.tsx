@@ -26,7 +26,7 @@ export default function EmptyState({
   description = "Open the Portal plugin in Figma Desktop, select any Frame or Section, and click Preview to launch a private URL.",
   primaryHref = "/",
   primaryLabel = "Back to Home",
-  secondaryLabel = "Download manifest.json",
+  secondaryLabel = "Download portalManifest.json",
   secondaryHref = "/download-manifest",
 }: EmptyStateProps) {
   return (
@@ -54,7 +54,7 @@ export default function EmptyState({
           </Button>
           {secondaryHref ? (
             <Button variant="outline" asChild>
-              <a href={secondaryHref} download="manifest.json">
+              <a href={secondaryHref} download="portalManifest.json">
                 <ImportIcon />
                 {secondaryLabel}
               </a>

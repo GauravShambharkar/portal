@@ -57,13 +57,13 @@ export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
       return;
     }
     if (!res.ok) {
-      throw new Error("Failed to download manifest.json");
+      throw new Error("Failed to download portalManifest.json");
     }
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "manifest.json";
+    link.download = "portalManifest.json";
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -150,11 +150,11 @@ export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
             >
               <Button
                 className="btn-primary"
-                pendingAnnouncement="Downloading manifest.json"
+                pendingAnnouncement="Downloading portalManifest.json"
                 onClick={handleDownloadManifest}
               >
                 <span className="btn-label-stack">
-                  <span data-show="idle">Download manifest.json</span>
+                  <span data-show="idle">Download portalManifest.json</span>
                   <span data-show="pending">Downloaded</span>
                 </span>
                 <span className="btn-icon-stack" aria-hidden="true">
@@ -247,7 +247,7 @@ export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
                           Plugins &rarr; Development &rarr; Import plugin from
                           manifest...
                         </strong>{" "}
-                        and pick the downloaded <code>manifest.json</code>.
+                        and pick the downloaded <code>portalManifest.json</code>.
                       </div>
                     </div>
                   </div>
@@ -445,8 +445,11 @@ export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
             className="footer-action"
             onClick={handleDownloadManifest}
           >
-            Download manifest.json
+            Download portalManifest.json
           </button>
+          <div className="footer-mark" aria-hidden="true">
+            Portal
+          </div>
         </footer>
       </div>
     </div>

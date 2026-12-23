@@ -5,7 +5,6 @@ const htmlPath = path.resolve("src/ui.html");
 const jsPath = path.resolve("dist/ui.js");
 const outPath = path.resolve("dist/ui.html");
 const configPath = path.resolve("portal.config.json");
-const manifestPath = path.resolve("manifest.json");
 
 function readUserIdFromConfig() {
   if (process.env.PORTAL_USER_ID?.trim()) {
@@ -20,18 +19,6 @@ function readUserIdFromConfig() {
       }
     } catch (err) {
       console.warn(`Could not read ${path.basename(configPath)}:`, err.message);
-    }
-  }
-
-  // Optional: allow the project manifest to carry the userId as a custom field.
-  if (fs.existsSync(manifestPath)) {
-    try {
-      const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-      if (typeof manifest.userId === "string" && manifest.userId.trim()) {
-        return manifest.userId.trim();
-      }
-    } catch {
-      // ignore malformed manifest; Figma will report its own errors
     }
   }
 

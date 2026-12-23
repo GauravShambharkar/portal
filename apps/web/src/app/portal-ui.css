@@ -1846,6 +1846,23 @@ button[data-pending] [data-show="idle"] {
   cursor: pointer;
 }
 
+.footer-mark {
+  flex-basis: 100%;
+  margin-top: 24px;
+  text-align: center;
+  font-size: clamp(64px, 14vw, 168px);
+  font-weight: 600;
+  line-height: 0.9;
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #ffffff;
+  -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent 95%);
+  mask-image: linear-gradient(180deg, #000 30%, transparent 95%);
+  user-select: none;
+  pointer-events: none;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .footer-action:hover {
     text-decoration: underline;

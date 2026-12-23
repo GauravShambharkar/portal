@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.redirect(new URL("/auth?next=download", req.url));
     }
     return NextResponse.json(
-      { error: "Please sign in to download manifest.json" },
+      { error: "Please sign in to download portalManifest.json" },
       { status: 401 },
     );
   }
@@ -23,7 +23,6 @@ export async function GET(req: NextRequest) {
     ui: "dist/ui.html",
     editorType: ["figma"],
     documentAccess: "dynamic-page",
-    userId: authUser.userId,
     networkAccess: {
       allowedDomains: [
         "https://liveportalui.vercel.app",
@@ -38,7 +37,7 @@ export async function GET(req: NextRequest) {
     status: 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Content-Disposition": 'attachment; filename="manifest.json"',
+      "Content-Disposition": 'attachment; filename="portalManifest.json"',
       "Cache-Control": "no-store",
     },
   });

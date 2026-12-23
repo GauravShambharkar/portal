@@ -489,7 +489,7 @@ export function LiveSyncVisual({ title, revisions }: LiveSyncVisualProps) {
               }}
             >
               <span className="flex items-center gap-2">
-                <span className="rounded bg-[#0b1424] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white">
+                <span className="shrink-0 rounded bg-[#0b1424] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white">
                   {item.rev}
                 </span>
                 <span className="text-[#0b1424]">{item.change}</span>
