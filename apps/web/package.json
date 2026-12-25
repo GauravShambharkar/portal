@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3000",
-    "build": "npm run build -w @repo/shared && npm run build -w @repo/plugin && next build",
+    "build": "npm run build -w @repo/shared && next build",
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit",
     "lint": "next lint"
@@ -30,6 +30,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@repo/plugin": "*",
     "@types/node": "latest",
     "@types/react": "latest",
     "@types/react-dom": "latest",
