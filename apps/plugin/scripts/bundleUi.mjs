@@ -33,9 +33,9 @@ function readProfileTokenFromConfig() {
 }
 
 let injectedProfileToken = readProfileTokenFromConfig();
-if (injectedProfileToken && !/^u-[a-f0-9]{32,}$/.test(injectedProfileToken)) {
+if (injectedProfileToken && !/^[a-zA-Z0-9_-]{3,128}$/.test(injectedProfileToken)) {
   console.warn(
-    `Ignoring invalid Portal profileToken "${injectedProfileToken}" (expected u-<64 hex>).`,
+    `Ignoring invalid Portal profileToken "${injectedProfileToken}" (expected 3-128 chars of [a-zA-Z0-9_-]).`,
   );
   injectedProfileToken = "";
 }
@@ -45,10 +45,14 @@ const js = fs.readFileSync(jsPath, "utf8");
 
 // Figma does not expose custom manifest fields to plugin code, so the profile
 // token has to be baked into the UI bundle at build/download time.
-const metaTag = injectedProfileToken
-  ? `\n  <meta name="portal-profile-token" content="${injectedProfileToken}" />`
+const serializedToken = JSON.stringify(injectedProfileToken)
+  .replace(/</g, "\\u003c")
+  .replace(/>/g, "\\u003e")
+  .replace(/&/g, "\\u0026");
+const injectedHead = injectedProfileToken
+  ? `\n  <meta name="portal-profile-token" content="${injectedProfileToken}" />\n  <script>window.__PORTAL_PROFILE_TOKEN__=${serializedToken};</script>`
   : "";
-const htmlWithProfileToken = html.replace("<head>", `<head>${metaTag}`);
+const htmlWithProfileToken = html.replace("<head>", `<head>${injectedHead}`);
 
 // Escape closing script tags inside bundled JS so HTML parser never terminates <script> early
 const safeJs = js.replace(/<\/script/gi, "<\\/script");

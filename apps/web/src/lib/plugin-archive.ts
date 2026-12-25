@@ -16,15 +16,26 @@ function escapeHtmlAttr(value: string): string {
 export function injectProfileToken(html: string, profileToken: string): string {
   // Strip any profile token/id baked in at build time so every download carries
   // the profile token of the user who is downloading it.
-  const cleaned = html.replace(
-    /\s*<meta\s+name=["'](?:portal-(?:user|profile)-(?:id|token)|profileId|profileToken|token)["'][^>]*>/gi,
-    "",
-  );
+  const cleaned = html
+    .replace(
+      /\s*<meta\s+name=["'](?:portal-(?:user|profile)-(?:id|token)|profileId|profileToken|token)["'][^>]*>/gi,
+      "",
+    )
+    .replace(
+      /\s*<script>\s*window\.__PORTAL_PROFILE_TOKEN__\s*=\s*[^<]*<\/script>/gi,
+      "",
+    );
   const metaTag = `<meta name="portal-profile-token" content="${escapeHtmlAttr(profileToken)}" />`;
+  const serialized = JSON.stringify(profileToken)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026");
+  const scriptTag = `<script>window.__PORTAL_PROFILE_TOKEN__=${serialized};</script>`;
+  const injection = `  ${metaTag}\n  ${scriptTag}`;
   if (/<\/head>/i.test(cleaned)) {
-    return cleaned.replace(/<\/head>/i, `  ${metaTag}\n</head>`);
+    return cleaned.replace(/<\/head>/i, `${injection}\n</head>`);
   }
-  return `${metaTag}\n${cleaned}`;
+  return `${injection}\n${cleaned}`;
 }
 
 async function loadPluginDist(): Promise<{
@@ -63,13 +74,13 @@ export async function buildPluginArchive(
 
   // Figma validates manifest.json strictly and rejects unknown top-level keys
   // (e.g. userId/profileId/profileToken), so the profile token is embedded into
-  // the bundled dist/ui.html instead and read automatically by the plugin UI.
+  // the bundled src/ui.html instead and read automatically by the plugin UI.
   const manifest = {
     name: "Portal",
     id: "1711364551533923555",
     api: "1.0.0",
-    main: "dist/code.js",
-    ui: "dist/ui.html",
+    main: "src/code.js",
+    ui: "src/ui.html",
     editorType: ["figma"],
     documentAccess: "dynamic-page",
     networkAccess: {
@@ -88,11 +99,11 @@ export async function buildPluginArchive(
       data: `${JSON.stringify(manifest, null, 2)}\n`,
     },
     {
-      name: "dist/code.js",
+      name: "src/code.js",
       data: dist.code,
     },
     {
-      name: "dist/ui.html",
+      name: "src/ui.html",
       data: uiHtml,
     },
   ]);

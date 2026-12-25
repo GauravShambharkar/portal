@@ -14,8 +14,8 @@ const LEGACY_USER_ID_STORAGE_KEY = "portalUserId";
 async function getStoredPortalToken(): Promise<string | null> {
   for (const key of [PROFILE_TOKEN_STORAGE_KEY, LEGACY_USER_ID_STORAGE_KEY]) {
     const existing = await figma.clientStorage.getAsync(key);
-    if (typeof existing === "string" && /^u-[a-f0-9]{32,}$/.test(existing)) {
-      return existing;
+    if (typeof existing === "string" && existing.trim()) {
+      return existing.trim();
     }
   }
   return null;

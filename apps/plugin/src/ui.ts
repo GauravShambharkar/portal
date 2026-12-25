@@ -5,19 +5,27 @@ const LOCAL_ENGINE_URLS = ["http://localhost:4173"];
 const CLOUD_ENGINE_URL = "https://portal-api-ykx7.onrender.com";
 const CLOUD_HEALTH_TIMEOUTS_MS = [12_000, 20_000, 28_000];
 const CLOUD_RETRY_DELAY_MS = 1_200;
+const PROFILE_TOKEN_PATTERN = /^[a-zA-Z0-9_-]{3,128}$/;
 const INJECTED_PROFILE_TOKEN = readInjectedProfileToken();
 let ENGINE_URL = CLOUD_ENGINE_URL;
 
 function readInjectedProfileToken(): string | undefined {
-  if (typeof document === "undefined") return undefined;
+  if (typeof window === "undefined") return undefined;
+  const windowToken = (
+    window as unknown as { __PORTAL_PROFILE_TOKEN__?: unknown }
+  ).__PORTAL_PROFILE_TOKEN__;
   const value =
-    document
-      .querySelector(
-        'meta[name="portal-profile-token"], meta[name="portal-profile-id"], meta[name="portal-user-id"], meta[name="profileToken"], meta[name="token"]',
-      )
-      ?.getAttribute("content")
-      ?.trim() ?? "";
-  return /^u-[a-f0-9]{32,}$/.test(value) ? value : undefined;
+    (typeof windowToken === "string" && windowToken.trim()) ||
+    (typeof document !== "undefined"
+      ? document
+          .querySelector(
+            'meta[name="portal-profile-token"], meta[name="portal-profile-id"], meta[name="portal-user-id"], meta[name="profileToken"], meta[name="token"]',
+          )
+          ?.getAttribute("content")
+          ?.trim()
+      : "") ||
+    "";
+  return PROFILE_TOKEN_PATTERN.test(value) ? value : undefined;
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -226,7 +234,7 @@ async function verifyAndLockUserId() {
     setSyncStatus("Paste your registered Profile Token from Portal first.");
     return;
   }
-  if (!/^u-[a-f0-9]{32,}$/.test(candidate)) {
+  if (!PROFILE_TOKEN_PATTERN.test(candidate)) {
     setSyncStatus("Invalid Profile Token format. Copy it from your Portal profile.");
     return;
   }
@@ -378,6 +386,16 @@ async function startPreviewFlow() {
     });
     if (!createRes.ok) {
       if (createRes.status === 401) {
+        if (profileIdManagedByManifest) {
+          // Keep the downloaded profile token; it may just be a transient
+          // engine/user-sync mismatch. The user can still Revoke manually.
+          setSyncStatus(
+            "Profile Token not recognized by server · Check connection and Retry",
+          );
+          activeSession = null;
+          finishStartPending();
+          return;
+        }
         revokeLockedUserId("Please lock a registered Profile Token to continue");
         finishStartPending();
         return;
@@ -617,7 +635,7 @@ window.onmessage = (event: MessageEvent) => {
 
   if (msg.type === "user.ready") {
     const storedUserId =
-      typeof msg.userId === "string" && /^u-[a-f0-9]{32,}$/.test(msg.userId)
+      typeof msg.userId === "string" && PROFILE_TOKEN_PATTERN.test(msg.userId)
         ? msg.userId
         : undefined;
     // A profileId baked in at download time is authoritative; a stale manual

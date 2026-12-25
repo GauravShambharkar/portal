@@ -117,11 +117,12 @@ travels inside the plugin bundle:
 
 1.  Authenticated `GET /download-manifest` returns
     `portalManifest.zip`, an archive with `manifest.json`,
-    `dist/code.js`, and `dist/ui.html`.
+    `src/code.js`, and `src/ui.html`.
 2.  Before zipping, the route injects the signed-in user's profile token
-    into `dist/ui.html` as
-    `<meta name="portal-profile-token" content="u-…">`.
-3.  `ui.ts` reads that meta tag on boot, auto-fills the **Profile Token**
+    into `src/ui.html` as both
+    `<meta name="portal-profile-token" content="u-…">` and
+    `window.__PORTAL_PROFILE_TOKEN__`.
+3.  `ui.ts` reads that token on boot, auto-fills the **Profile Token**
     input field (masked), persists it, and validates it against the engine.
 
 For local plugin builds, `scripts/bundleUi.mjs` injects a profile token from
