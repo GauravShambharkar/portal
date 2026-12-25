@@ -38,7 +38,7 @@ export default function UserNotFound() {
         primaryHref="/"
         primaryLabel="Back to Setup Guide"
         secondaryHref="/download-manifest"
-        secondaryLabel="Download portalManifest.json"
+        secondaryLabel="Download portalManifest.zip"
       />
       </div>
     </div>

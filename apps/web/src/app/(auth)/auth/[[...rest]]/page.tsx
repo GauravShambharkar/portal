@@ -29,7 +29,7 @@ function AuthPageContent() {
 
   const notice =
     nextParam === "download"
-      ? "Sign in or create an account to download portalManifest.json and open your workspace."
+      ? "Sign in or create an account to download portalManifest.zip and open your workspace."
       : null;
 
   return (

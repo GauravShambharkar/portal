@@ -5,14 +5,16 @@ const LOCAL_ENGINE_URLS = ["http://localhost:4173"];
 const CLOUD_ENGINE_URL = "https://portal-api-ykx7.onrender.com";
 const CLOUD_HEALTH_TIMEOUTS_MS = [12_000, 20_000, 28_000];
 const CLOUD_RETRY_DELAY_MS = 1_200;
-const INJECTED_USER_ID = readInjectedUserId();
+const INJECTED_PROFILE_ID = readInjectedProfileId();
 let ENGINE_URL = CLOUD_ENGINE_URL;
 
-function readInjectedUserId(): string | undefined {
+function readInjectedProfileId(): string | undefined {
   if (typeof document === "undefined") return undefined;
   const value =
     document
-      .querySelector('meta[name="portal-user-id"]')
+      .querySelector(
+        'meta[name="portal-profile-id"], meta[name="portal-user-id"], meta[name="profileId"]',
+      )
       ?.getAttribute("content")
       ?.trim() ?? "";
   return /^u-[a-f0-9]{32,}$/.test(value) ? value : undefined;
@@ -87,9 +89,9 @@ let engineConnected = false;
 let isStartingPreview = false;
 let resolveStartPending: (() => void) | null = null;
 let portalUserId: string | undefined;
-// True when the active userId came from the build-time manifest injection.
-// In that case it is baked into dist/ui.html and revocation is meaningless.
-let userIdManagedByManifest = false;
+// True when the active profile ID came from the downloaded bundle's injected
+// profileId. In that case it is baked into dist/ui.html and revoking is disabled.
+let profileIdManagedByManifest = false;
 
 function setSyncStatus(text: string) {
   if (syncStatusEl) syncStatusEl.textContent = text;
@@ -183,15 +185,25 @@ function scheduleAutoRetry(): void {
 
 function renderUserLockState() {
   const hasUser = Boolean(portalUserId);
-  if (authUnlockedEl) authUnlockedEl.hidden = hasUser;
-  if (authLockedEl) authLockedEl.hidden = !hasUser;
-  if (lockedUserLabelEl && portalUserId) {
-    const base = `Locked · ${portalUserId.slice(0, 8)}…${portalUserId.slice(-4)}`;
-    lockedUserLabelEl.textContent = userIdManagedByManifest
-      ? `${base} · auto`
-      : base;
+
+  // Keep one flex row: [masked Profile ID input] [Lock or Revoke].
+  if (authUnlockedEl) authUnlockedEl.hidden = false;
+  if (authLockedEl) authLockedEl.hidden = true;
+  if (lockUserUiBtn) (lockUserUiBtn as HTMLElement).hidden = hasUser;
+  if (revokeUserBtn) revokeUserBtn.hidden = !hasUser;
+
+  if (userIdInputEl) {
+    userIdInputEl.type = "password";
+    userIdInputEl.readOnly = hasUser;
+    if (hasUser && portalUserId && !userIdInputEl.value) {
+      userIdInputEl.value = portalUserId;
+    }
   }
-  if (revokeUserBtn) revokeUserBtn.hidden = userIdManagedByManifest;
+  if (lockedUserLabelEl && portalUserId) {
+    lockedUserLabelEl.textContent = profileIdManagedByManifest
+      ? "Profile ID linked"
+      : `Locked · ${portalUserId.slice(0, 8)}…${portalUserId.slice(-4)}`;
+  }
 }
 
 function updateButtons() {
@@ -211,16 +223,16 @@ function updateButtons() {
 async function verifyAndLockUserId() {
   const candidate = userIdInputEl?.value.trim() ?? "";
   if (!candidate) {
-    setSyncStatus("Paste your registered User ID from Portal first.");
+    setSyncStatus("Paste your registered Profile ID from Portal first.");
     return;
   }
   if (!/^u-[a-f0-9]{32,}$/.test(candidate)) {
-    setSyncStatus("Invalid User ID format. Copy it from your Portal profile.");
+    setSyncStatus("Invalid Profile ID format. Copy it from your Portal profile.");
     return;
   }
 
   try {
-    setSyncStatus("Verifying User ID...");
+    setSyncStatus("Verifying Profile ID...");
     let res = await fetchWithTimeout(
       `${ENGINE_URL}/api/users/${encodeURIComponent(candidate)}`,
       8_000,
@@ -245,20 +257,19 @@ async function verifyAndLockUserId() {
       if (res.status >= 500) {
         setSyncStatus("Service temporarily unavailable · Try again shortly");
       } else {
-        setSyncStatus("User ID not found · Register on Portal first");
+        setSyncStatus("Profile ID not found · Register on Portal first");
       }
       return;
     }
     portalUserId = candidate;
-    userIdManagedByManifest = candidate === INJECTED_USER_ID;
-    if (userIdInputEl) userIdInputEl.value = "";
+    profileIdManagedByManifest = candidate === INJECTED_PROFILE_ID;
     parent.postMessage(
       { pluginMessage: { type: "user.save", userId: candidate } },
       "*",
     );
     renderUserLockState();
     updateButtons();
-    setSyncStatus("User ID locked · Ready to preview");
+    setSyncStatus("Profile ID locked · Ready to preview");
   } catch {
     setSyncStatus("Unable to reach Portal right now · Check connection");
   }
@@ -290,7 +301,7 @@ async function validateStoredUserId(): Promise<void> {
     }
 
     if (res.status === 404) {
-      setSyncStatus("User ID not found · Register on Portal first");
+      setSyncStatus("Profile ID not found · Register on Portal first");
       return;
     }
     if (!res.ok) {
@@ -301,9 +312,9 @@ async function validateStoredUserId(): Promise<void> {
     }
     if (!activeSession) {
       setSyncStatus(
-        userIdManagedByManifest
-          ? "User ID linked automatically · Ready to preview"
-          : "User ID locked · Ready to preview",
+        profileIdManagedByManifest
+          ? "Profile ID linked automatically · Ready to preview"
+          : "Profile ID locked · Ready to preview",
       );
     }
   } catch {
@@ -311,15 +322,16 @@ async function validateStoredUserId(): Promise<void> {
   }
 }
 
-function revokeLockedUserId(message = "User ID revoked · Enter a valid User ID") {
-  if (userIdManagedByManifest) {
-    setSyncStatus("User ID comes from the plugin manifest · Rebuild to change");
-    return;
-  }
+function revokeLockedUserId(message = "Profile ID revoked · Enter a valid Profile ID") {
   if (activeSession) {
     void stopPreviewFlow();
   }
   portalUserId = undefined;
+  profileIdManagedByManifest = false;
+  if (userIdInputEl) {
+    userIdInputEl.value = "";
+    userIdInputEl.readOnly = false;
+  }
   parent.postMessage({ pluginMessage: { type: "user.revoke" } }, "*");
   renderUserLockState();
   updateButtons();
@@ -366,7 +378,7 @@ async function startPreviewFlow() {
     });
     if (!createRes.ok) {
       if (createRes.status === 401) {
-        revokeLockedUserId("Please lock a registered User ID to continue");
+        revokeLockedUserId("Please lock a registered Profile ID to continue");
         finishStartPending();
         return;
       }
@@ -608,29 +620,32 @@ window.onmessage = (event: MessageEvent) => {
       typeof msg.userId === "string" && /^u-[a-f0-9]{32,}$/.test(msg.userId)
         ? msg.userId
         : undefined;
-    // A userId baked in at build time is authoritative; a stale manual lock
-    // from an earlier build must not override it.
-    portalUserId = INJECTED_USER_ID ?? storedUserId;
-    userIdManagedByManifest = Boolean(INJECTED_USER_ID);
-    if (INJECTED_USER_ID && storedUserId !== INJECTED_USER_ID) {
+    // A profileId baked in at download time is authoritative; a stale manual
+    // lock from an earlier download must not override it.
+    portalUserId = INJECTED_PROFILE_ID ?? storedUserId;
+    profileIdManagedByManifest = Boolean(INJECTED_PROFILE_ID);
+    if (INJECTED_PROFILE_ID && userIdInputEl) {
+      userIdInputEl.value = INJECTED_PROFILE_ID;
+    }
+    if (INJECTED_PROFILE_ID && storedUserId !== INJECTED_PROFILE_ID) {
       // Persist it so the sandbox can keep using it even if the meta tag is
       // removed later.
       parent.postMessage(
-        { pluginMessage: { type: "user.save", userId: INJECTED_USER_ID } },
+        { pluginMessage: { type: "user.save", userId: INJECTED_PROFILE_ID } },
         "*",
       );
     }
     renderUserLockState();
     updateButtons();
     if (!portalUserId) {
-      setSyncStatus("Enter your registered User ID to start");
-    } else if (userIdManagedByManifest) {
-      setSyncStatus("User ID linked automatically · Ready to preview");
+      setSyncStatus("Enter your registered Profile ID to start");
+    } else if (profileIdManagedByManifest) {
+      setSyncStatus("Profile ID linked automatically · Ready to preview");
       if (engineConnected) void validateStoredUserId();
     } else if (engineConnected) {
       void validateStoredUserId();
     } else {
-      setSyncStatus("User ID loaded · Connecting...");
+      setSyncStatus("Profile ID loaded · Connecting...");
     }
     return;
   }

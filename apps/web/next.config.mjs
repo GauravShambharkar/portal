@@ -19,6 +19,12 @@ const engineUrl = (
 const nextConfig = {
   transpilePackages: ["@repo/shared"],
   outputFileTracingRoot: monorepoRoot,
+  outputFileTracingIncludes: {
+    "/download-manifest": [
+      "../plugin/dist/code.js",
+      "../plugin/dist/ui.html",
+    ],
+  },
   turbopack: {
     root: monorepoRoot,
   },

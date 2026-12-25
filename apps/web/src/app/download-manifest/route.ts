@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { syncAuthenticatedClerkUser } from "@/lib/clerk-user";
+import { buildPluginArchive } from "@/lib/plugin-archive";
+
+export const runtime = "nodejs";
 
 export async function GET(req: NextRequest) {
   const authUser = await syncAuthenticatedClerkUser();
@@ -10,34 +13,28 @@ export async function GET(req: NextRequest) {
       return NextResponse.redirect(new URL("/auth?next=download", req.url));
     }
     return NextResponse.json(
-      { error: "Please sign in to download portalManifest.json" },
+      { error: "Please sign in to download portalManifest.zip" },
       { status: 401 },
     );
   }
 
-  const dynamicManifest = {
-    name: "Portal",
-    id: "1711364551533923555",
-    api: "1.0.0",
-    main: "dist/code.js",
-    ui: "dist/ui.html",
-    editorType: ["figma"],
-    documentAccess: "dynamic-page",
-    networkAccess: {
-      allowedDomains: [
-        "https://liveportalui.vercel.app",
-        "https://portal-api-ykx7.onrender.com",
-      ],
-      reasoning:
-        "Portal connects to the cloud preview engine to render live browser previews.",
-    },
-  };
+  const archive = await buildPluginArchive(authUser.userId);
+  if (!archive) {
+    return NextResponse.json(
+      {
+        error:
+          "Portal plugin bundle is not built yet. Run `npm run build -w @repo/plugin` and try again.",
+      },
+      { status: 503 },
+    );
+  }
 
-  return new NextResponse(JSON.stringify(dynamicManifest, null, 2), {
+  return new NextResponse(new Uint8Array(archive), {
     status: 200,
     headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Content-Disposition": 'attachment; filename="portalManifest.json"',
+      "Content-Type": "application/zip",
+      "Content-Disposition": 'attachment; filename="portalManifest.zip"',
+      "Content-Length": String(archive.length),
       "Cache-Control": "no-store",
     },
   });

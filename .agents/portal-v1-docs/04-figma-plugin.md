@@ -105,30 +105,31 @@ transfer. - Preview root deleted or no longer accessible.
 Provide a clear message and a recovery action instead of silently
 failing.
 
-## 9. Account linking (userId)
+## 9. Profile linking (profileId)
 
-Previews are private to a user's Portal `userId`. Users should not have to
-paste or revoke it by hand.
+Previews are private to a user's Portal profile (`userId`, shown in the UI
+as **Profile ID**). Users should not have to paste or revoke it by hand.
 
 Figma does not expose custom `manifest.json` fields to plugin code at
-runtime (and rejects unknown fields such as `userId` when importing a
-manifest), so the `userId` is baked into the UI bundle during the build:
+runtime, and Figma rejects unknown manifest keys (such as `userId` or
+`profileId`) when importing a plugin. The profile ID therefore travels
+inside the plugin bundle:
 
-1.  `npm run build -w @repo/plugin` runs `scripts/bundleUi.mjs`, which
-    reads `userId` in this order:
-    -   `PORTAL_USER_ID` environment variable,
-    -   `apps/plugin/portal.config.json` (`{ "userId": "u-…" }`, copy from
-        `portal.config.example.json`; git-ignored).
-2.  The value is emitted as
-    `<meta name="portal-user-id" content="…">` in `dist/ui.html`. `ui.ts`
-    reads it on boot, validates it against the engine, and locks the
-    plugin automatically.
+1.  Authenticated `GET /download-manifest` returns
+    `portalManifest.zip`, an archive with `manifest.json`,
+    `dist/code.js`, and `dist/ui.html`.
+2.  Before zipping, the route injects the signed-in user's `profileId`
+    into `dist/ui.html` as
+    `<meta name="portal-profile-id" content="u-…">`.
+3.  `ui.ts` reads that meta tag on boot, auto-fills the **Profile ID**
+    input field, locks it, and validates it against the engine.
 
-The downloaded `portalManifest.json` is the Figma plugin manifest and
-must not carry the `userId`; keep identity in `portal.config.json` or the
-environment instead.
+For local plugin builds, `scripts/bundleUi.mjs` injects a profile ID from
+`PORTAL_PROFILE_ID` (or legacy `PORTAL_USER_ID`) or
+`apps/plugin/portal.config.json` (`{ "profileId": "u-…" }`, copy from
+`portal.config.example.json`; git-ignored).
 
-When a `userId` is injected, the Revoke control is hidden because the
-identity is owned by the build. If no `userId` is available the plugin
-keeps the manual paste / lock / revoke fallback.
+When a profile ID is injected, the Revoke control is hidden because the
+identity is owned by the downloaded bundle. If none is available the
+plugin keeps the manual paste / lock / revoke fallback.
 

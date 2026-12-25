@@ -192,11 +192,12 @@
     .auth-row {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 16px;
     }
     .id-input {
-      flex: 1;
+      flex: 1 1 auto;
       min-width: 0;
+      max-width: 176px;
       padding: 5px 9px;
       border-radius: 9999px;
       border: 1px solid transparent;
@@ -270,19 +271,16 @@
   </div>
 
   <div id="auth-panel" class="panel">
-    <span class="kicker">Account User ID</span>
+    <span class="kicker">Profile ID</span>
     <div id="auth-unlocked" class="auth-row">
-      <input id="userid-input" class="id-input" type="password" autocomplete="off" placeholder="Paste User ID from Portal..." />
-      <ui-button id="lock-user-ui-btn" pending-announcement="Verifying User ID">
+      <input id="userid-input" class="id-input" type="password" autocomplete="off" spellcheck="false" placeholder="Profile ID from Portal..." />
+      <ui-button id="lock-user-ui-btn" pending-announcement="Verifying Profile ID">
         <button id="lock-user-btn" class="btn-ghost" type="button">
           <span data-show="idle">Lock</span>
           <span data-show="pending">Checking...</span>
         </button>
       </ui-button>
-    </div>
-    <div id="auth-locked" class="locked-row" hidden>
-      <span id="locked-user-label" class="locked-status">User ID locked</span>
-      <button id="revoke-user-btn" class="btn-ghost" type="button">Revoke</button>
+      <button id="revoke-user-btn" class="btn-ghost" type="button" hidden>Revoke</button>
     </div>
   </div>
 

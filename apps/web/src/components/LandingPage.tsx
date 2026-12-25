@@ -77,13 +77,13 @@ export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
       }
       if (!res.ok) {
         setDownloadState("idle");
-        throw new Error("Failed to download portalManifest.json");
+        throw new Error("Failed to download portalManifest.zip");
       }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "portalManifest.json";
+      link.download = "portalManifest.zip";
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -181,7 +181,7 @@ export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
               <Button
                 className="btn-primary btn-download-adaptive"
                 data-state={downloadState}
-                pendingAnnouncement="Downloading portalManifest.json"
+                pendingAnnouncement="Downloading portalManifest.zip"
                 onClick={handleDownloadManifest}
               >
                 <span className="btn-download-label-wrap">
@@ -198,7 +198,7 @@ export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
                         ? "Downloading..."
                         : downloadState === "downloaded"
                           ? "Downloaded"
-                          : "Download portalManifest.json"}
+                          : "Download portalManifest.zip"}
                     </motion.span>
                   </AnimatePresence>
                 </span>
@@ -308,7 +308,8 @@ export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
                           Plugins &rarr; Development &rarr; Import plugin from
                           manifest...
                         </strong>{" "}
-                        and pick the downloaded <code>portalManifest.json</code>.
+                        Unzip the downloaded <code>portalManifest.zip</code>{" "}
+                        and pick <code>manifest.json</code> inside it.
                       </div>
                     </div>
                   </div>
@@ -506,7 +507,7 @@ export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
             className="footer-action"
             onClick={handleDownloadManifest}
           >
-            Download portalManifest.json
+            Download portalManifest.zip
           </button>
           <div className="footer-mark" aria-hidden="true">
             Portal

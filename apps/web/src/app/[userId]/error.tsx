@@ -34,7 +34,7 @@ export default function WorkspaceError({
         primaryHref="/"
         primaryLabel="Back to Home"
         secondaryHref="/download-manifest"
-        secondaryLabel="Download portalManifest.json"
+        secondaryLabel="Download portalManifest.zip"
       />
       </div>
     </div>

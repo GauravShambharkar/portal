@@ -57,7 +57,7 @@ export function WorkspacePage({
       window.history.replaceState({}, "", url.pathname + url.search);
       const link = document.createElement("a");
       link.href = "/download-manifest";
-      link.download = "portalManifest.json";
+      link.download = "portalManifest.zip";
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -176,7 +176,7 @@ export function WorkspacePage({
             primaryHref="/"
             primaryLabel="Setup Guide"
             secondaryHref="/download-manifest"
-            secondaryLabel="Download portalManifest.json"
+            secondaryLabel="Download portalManifest.zip"
           />
         ) : (
           <section
