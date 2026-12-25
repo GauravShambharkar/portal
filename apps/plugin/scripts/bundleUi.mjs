@@ -6,7 +6,10 @@ const jsPath = path.resolve("dist/ui.js");
 const outPath = path.resolve("dist/ui.html");
 const configPath = path.resolve("portal.config.json");
 
-function readProfileIdFromConfig() {
+function readProfileTokenFromConfig() {
+  if (process.env.PORTAL_PROFILE_TOKEN?.trim()) {
+    return process.env.PORTAL_PROFILE_TOKEN.trim();
+  }
   if (process.env.PORTAL_PROFILE_ID?.trim()) {
     return process.env.PORTAL_PROFILE_ID.trim();
   }
@@ -17,7 +20,7 @@ function readProfileIdFromConfig() {
   if (fs.existsSync(configPath)) {
     try {
       const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
-      const value = config.profileId ?? config.userId;
+      const value = config.profileToken ?? config.profileId ?? config.userId;
       if (typeof value === "string" && value.trim()) {
         return value.trim();
       }
@@ -29,28 +32,28 @@ function readProfileIdFromConfig() {
   return "";
 }
 
-let injectedProfileId = readProfileIdFromConfig();
-if (injectedProfileId && !/^u-[a-f0-9]{32,}$/.test(injectedProfileId)) {
+let injectedProfileToken = readProfileTokenFromConfig();
+if (injectedProfileToken && !/^u-[a-f0-9]{32,}$/.test(injectedProfileToken)) {
   console.warn(
-    `Ignoring invalid Portal profileId "${injectedProfileId}" (expected u-<64 hex>).`,
+    `Ignoring invalid Portal profileToken "${injectedProfileToken}" (expected u-<64 hex>).`,
   );
-  injectedProfileId = "";
+  injectedProfileToken = "";
 }
 
 const html = fs.readFileSync(htmlPath, "utf8");
 const js = fs.readFileSync(jsPath, "utf8");
 
-// Figma does not expose custom manifest fields to plugin code, so the profileId
-// has to be baked into the UI bundle at build/download time.
-const metaTag = injectedProfileId
-  ? `\n  <meta name="portal-profile-id" content="${injectedProfileId}" />`
+// Figma does not expose custom manifest fields to plugin code, so the profile
+// token has to be baked into the UI bundle at build/download time.
+const metaTag = injectedProfileToken
+  ? `\n  <meta name="portal-profile-token" content="${injectedProfileToken}" />`
   : "";
-const htmlWithProfileId = html.replace("<head>", `<head>${metaTag}`);
+const htmlWithProfileToken = html.replace("<head>", `<head>${metaTag}`);
 
 // Escape closing script tags inside bundled JS so HTML parser never terminates <script> early
 const safeJs = js.replace(/<\/script/gi, "<\\/script");
 
-const inlined = htmlWithProfileId.replace(
+const inlined = htmlWithProfileToken.replace(
   '<script src="../dist/ui.js"></script>',
   () => `<script>\n${safeJs}\n</script>`,
 );
@@ -58,7 +61,7 @@ const inlined = htmlWithProfileId.replace(
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
 fs.writeFileSync(outPath, inlined, "utf8");
 console.log(
-  injectedProfileId
-    ? `Bundled dist/ui.html with injected Portal profileId (${injectedProfileId.slice(0, 8)}…)`
+  injectedProfileToken
+    ? `Bundled dist/ui.html with injected Portal profileToken (${injectedProfileToken.slice(0, 8)}…)`
     : "Bundled dist/ui.html safely",
 );

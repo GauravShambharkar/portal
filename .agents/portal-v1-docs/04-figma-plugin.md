@@ -105,31 +105,31 @@ transfer. - Preview root deleted or no longer accessible.
 Provide a clear message and a recovery action instead of silently
 failing.
 
-## 9. Profile linking (profileId)
+## 9. Profile linking (profileToken)
 
 Previews are private to a user's Portal profile (`userId`, shown in the UI
-as **Profile ID**). Users should not have to paste or revoke it by hand.
+as **Profile Token**). Users should not have to paste or revoke it by hand.
 
 Figma does not expose custom `manifest.json` fields to plugin code at
 runtime, and Figma rejects unknown manifest keys (such as `userId` or
-`profileId`) when importing a plugin. The profile ID therefore travels
-inside the plugin bundle:
+`profileToken`) when importing a plugin. The profile token therefore
+travels inside the plugin bundle:
 
 1.  Authenticated `GET /download-manifest` returns
     `portalManifest.zip`, an archive with `manifest.json`,
     `dist/code.js`, and `dist/ui.html`.
-2.  Before zipping, the route injects the signed-in user's `profileId`
+2.  Before zipping, the route injects the signed-in user's profile token
     into `dist/ui.html` as
-    `<meta name="portal-profile-id" content="u-…">`.
-3.  `ui.ts` reads that meta tag on boot, auto-fills the **Profile ID**
-    input field, locks it, and validates it against the engine.
+    `<meta name="portal-profile-token" content="u-…">`.
+3.  `ui.ts` reads that meta tag on boot, auto-fills the **Profile Token**
+    input field (masked), persists it, and validates it against the engine.
 
-For local plugin builds, `scripts/bundleUi.mjs` injects a profile ID from
-`PORTAL_PROFILE_ID` (or legacy `PORTAL_USER_ID`) or
-`apps/plugin/portal.config.json` (`{ "profileId": "u-…" }`, copy from
+For local plugin builds, `scripts/bundleUi.mjs` injects a profile token from
+`PORTAL_PROFILE_TOKEN` (or legacy `PORTAL_PROFILE_ID` / `PORTAL_USER_ID`) or
+`apps/plugin/portal.config.json` (`{ "profileToken": "u-…" }`, copy from
 `portal.config.example.json`; git-ignored).
 
-When a profile ID is injected, the Revoke control is hidden because the
-identity is owned by the downloaded bundle. If none is available the
+When a profile token is injected, the Revoke control is available so the
+user can clear it and enter a token manually. If none is available the
 plugin keeps the manual paste / lock / revoke fallback.
 

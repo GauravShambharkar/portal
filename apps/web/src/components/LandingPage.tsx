@@ -163,10 +163,10 @@ export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
             <span>Figma Plugin &rarr; Real Browser DOM</span>
             <span className="eyebrow-rule" aria-hidden="true" />
           </span>
-          <h1>Your Figma frames, live in the browser.</h1>
-          <p>
+          <h1 className="capitalize" >Your Figma frames, live in the browser.</h1>
+          <p className="capitalize" >
             Select any frame or section in Figma Desktop, launch Portal, and
-            inspect real typography, flex layout, gradients, and SVGs at a
+            inspect real typography, flex layout, gradients, <br /> and SVGs at a
             private URL.
           </p>
           <div className="hero-actions hero-actions-centered">

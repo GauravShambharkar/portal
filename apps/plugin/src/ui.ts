@@ -5,15 +5,15 @@ const LOCAL_ENGINE_URLS = ["http://localhost:4173"];
 const CLOUD_ENGINE_URL = "https://portal-api-ykx7.onrender.com";
 const CLOUD_HEALTH_TIMEOUTS_MS = [12_000, 20_000, 28_000];
 const CLOUD_RETRY_DELAY_MS = 1_200;
-const INJECTED_PROFILE_ID = readInjectedProfileId();
+const INJECTED_PROFILE_TOKEN = readInjectedProfileToken();
 let ENGINE_URL = CLOUD_ENGINE_URL;
 
-function readInjectedProfileId(): string | undefined {
+function readInjectedProfileToken(): string | undefined {
   if (typeof document === "undefined") return undefined;
   const value =
     document
       .querySelector(
-        'meta[name="portal-profile-id"], meta[name="portal-user-id"], meta[name="profileId"]',
+        'meta[name="portal-profile-token"], meta[name="portal-profile-id"], meta[name="portal-user-id"], meta[name="profileToken"], meta[name="token"]',
       )
       ?.getAttribute("content")
       ?.trim() ?? "";
@@ -186,7 +186,7 @@ function scheduleAutoRetry(): void {
 function renderUserLockState() {
   const hasUser = Boolean(portalUserId);
 
-  // Keep one flex row: [masked Profile ID input] [Lock or Revoke].
+  // Keep one flex row: [masked Profile Token input] [Lock or Revoke].
   if (authUnlockedEl) authUnlockedEl.hidden = false;
   if (authLockedEl) authLockedEl.hidden = true;
   if (lockUserUiBtn) (lockUserUiBtn as HTMLElement).hidden = hasUser;
@@ -201,7 +201,7 @@ function renderUserLockState() {
   }
   if (lockedUserLabelEl && portalUserId) {
     lockedUserLabelEl.textContent = profileIdManagedByManifest
-      ? "Profile ID linked"
+      ? "Profile Token linked"
       : `Locked · ${portalUserId.slice(0, 8)}…${portalUserId.slice(-4)}`;
   }
 }
@@ -223,16 +223,16 @@ function updateButtons() {
 async function verifyAndLockUserId() {
   const candidate = userIdInputEl?.value.trim() ?? "";
   if (!candidate) {
-    setSyncStatus("Paste your registered Profile ID from Portal first.");
+    setSyncStatus("Paste your registered Profile Token from Portal first.");
     return;
   }
   if (!/^u-[a-f0-9]{32,}$/.test(candidate)) {
-    setSyncStatus("Invalid Profile ID format. Copy it from your Portal profile.");
+    setSyncStatus("Invalid Profile Token format. Copy it from your Portal profile.");
     return;
   }
 
   try {
-    setSyncStatus("Verifying Profile ID...");
+    setSyncStatus("Verifying Profile Token...");
     let res = await fetchWithTimeout(
       `${ENGINE_URL}/api/users/${encodeURIComponent(candidate)}`,
       8_000,
@@ -257,19 +257,19 @@ async function verifyAndLockUserId() {
       if (res.status >= 500) {
         setSyncStatus("Service temporarily unavailable · Try again shortly");
       } else {
-        setSyncStatus("Profile ID not found · Register on Portal first");
+        setSyncStatus("Profile Token not found · Register on Portal first");
       }
       return;
     }
     portalUserId = candidate;
-    profileIdManagedByManifest = candidate === INJECTED_PROFILE_ID;
+    profileIdManagedByManifest = candidate === INJECTED_PROFILE_TOKEN;
     parent.postMessage(
       { pluginMessage: { type: "user.save", userId: candidate } },
       "*",
     );
     renderUserLockState();
     updateButtons();
-    setSyncStatus("Profile ID locked · Ready to preview");
+    setSyncStatus("Profile Token locked · Ready to preview");
   } catch {
     setSyncStatus("Unable to reach Portal right now · Check connection");
   }
@@ -301,7 +301,7 @@ async function validateStoredUserId(): Promise<void> {
     }
 
     if (res.status === 404) {
-      setSyncStatus("Profile ID not found · Register on Portal first");
+      setSyncStatus("Profile Token not found · Register on Portal first");
       return;
     }
     if (!res.ok) {
@@ -313,8 +313,8 @@ async function validateStoredUserId(): Promise<void> {
     if (!activeSession) {
       setSyncStatus(
         profileIdManagedByManifest
-          ? "Profile ID linked automatically · Ready to preview"
-          : "Profile ID locked · Ready to preview",
+          ? "Profile Token linked automatically · Ready to preview"
+          : "Profile Token locked · Ready to preview",
       );
     }
   } catch {
@@ -322,7 +322,7 @@ async function validateStoredUserId(): Promise<void> {
   }
 }
 
-function revokeLockedUserId(message = "Profile ID revoked · Enter a valid Profile ID") {
+function revokeLockedUserId(message = "Profile Token revoked · Enter a valid Profile Token") {
   if (activeSession) {
     void stopPreviewFlow();
   }
@@ -378,7 +378,7 @@ async function startPreviewFlow() {
     });
     if (!createRes.ok) {
       if (createRes.status === 401) {
-        revokeLockedUserId("Please lock a registered Profile ID to continue");
+        revokeLockedUserId("Please lock a registered Profile Token to continue");
         finishStartPending();
         return;
       }
@@ -622,30 +622,30 @@ window.onmessage = (event: MessageEvent) => {
         : undefined;
     // A profileId baked in at download time is authoritative; a stale manual
     // lock from an earlier download must not override it.
-    portalUserId = INJECTED_PROFILE_ID ?? storedUserId;
-    profileIdManagedByManifest = Boolean(INJECTED_PROFILE_ID);
-    if (INJECTED_PROFILE_ID && userIdInputEl) {
-      userIdInputEl.value = INJECTED_PROFILE_ID;
+    portalUserId = INJECTED_PROFILE_TOKEN ?? storedUserId;
+    profileIdManagedByManifest = Boolean(INJECTED_PROFILE_TOKEN);
+    if (INJECTED_PROFILE_TOKEN && userIdInputEl) {
+      userIdInputEl.value = INJECTED_PROFILE_TOKEN;
     }
-    if (INJECTED_PROFILE_ID && storedUserId !== INJECTED_PROFILE_ID) {
+    if (INJECTED_PROFILE_TOKEN && storedUserId !== INJECTED_PROFILE_TOKEN) {
       // Persist it so the sandbox can keep using it even if the meta tag is
       // removed later.
       parent.postMessage(
-        { pluginMessage: { type: "user.save", userId: INJECTED_PROFILE_ID } },
+        { pluginMessage: { type: "user.save", userId: INJECTED_PROFILE_TOKEN } },
         "*",
       );
     }
     renderUserLockState();
     updateButtons();
     if (!portalUserId) {
-      setSyncStatus("Enter your registered Profile ID to start");
+      setSyncStatus("Enter your registered Profile Token to start");
     } else if (profileIdManagedByManifest) {
-      setSyncStatus("Profile ID linked automatically · Ready to preview");
+      setSyncStatus("Profile Token linked automatically · Ready to preview");
       if (engineConnected) void validateStoredUserId();
     } else if (engineConnected) {
       void validateStoredUserId();
     } else {
-      setSyncStatus("Profile ID loaded · Connecting...");
+      setSyncStatus("Profile Token loaded · Connecting...");
     }
     return;
   }

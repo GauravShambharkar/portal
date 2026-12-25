@@ -35,7 +35,7 @@ export function ProfileMenuModal({ user }: ProfileMenuModalProps) {
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");
 
-  const handleCopyUserId = async () => {
+  const handleCopyProfileToken = async () => {
     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(user.userId);
     }
@@ -67,7 +67,7 @@ export function ProfileMenuModal({ user }: ProfileMenuModalProps) {
       >
         <PopoverTitle className="sr-only">Account Profile</PopoverTitle>
         <PopoverDescription className="sr-only">
-          View your account details, copy your User ID, or sign out.
+          View your account details, copy your Profile Token, or sign out.
         </PopoverDescription>
 
         {/* Top Status Row */}
@@ -100,15 +100,15 @@ export function ProfileMenuModal({ user }: ProfileMenuModalProps) {
         <div className="mt-4 grid grid-cols-2 gap-2.5">
           <Button
             className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-transparent bg-white/[0.08] px-3.5 py-2 text-[12px] font-medium text-white shadow-[0_0_0_1px_rgba(255,255,255,0.14)] transition-[background-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-white/[0.14] hover:shadow-[0_0_0_1px_rgba(255,255,255,0.24)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
-            pendingAnnouncement="Copied User ID"
-            onClick={handleCopyUserId}
+            pendingAnnouncement="Copied Profile Token"
+            onClick={handleCopyProfileToken}
           >
             <span className="btn-icon-stack" aria-hidden="true">
               <Copy data-show="idle" className="size-3.5" />
               <Check data-show="pending" className="size-3.5 text-emerald-400" />
             </span>
             <span className="btn-label-stack">
-              <span data-show="idle">Copy ID</span>
+              <span data-show="idle">Copy token</span>
               <span data-show="pending">Copied</span>
             </span>
           </Button>

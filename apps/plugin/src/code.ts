@@ -8,10 +8,15 @@ let isExtracting = false;
 let pendingReextract = false;
 let documentChangeRegistered = false;
 
-async function getStoredPortalUserId(): Promise<string | null> {
-  const existing = await figma.clientStorage.getAsync("portalUserId");
-  if (typeof existing === "string" && /^u-[a-f0-9]{32,}$/.test(existing)) {
-    return existing;
+const PROFILE_TOKEN_STORAGE_KEY = "portalProfileToken";
+const LEGACY_USER_ID_STORAGE_KEY = "portalUserId";
+
+async function getStoredPortalToken(): Promise<string | null> {
+  for (const key of [PROFILE_TOKEN_STORAGE_KEY, LEGACY_USER_ID_STORAGE_KEY]) {
+    const existing = await figma.clientStorage.getAsync(key);
+    if (typeof existing === "string" && /^u-[a-f0-9]{32,}$/.test(existing)) {
+      return existing;
+    }
   }
   return null;
 }
@@ -153,7 +158,7 @@ figma.ui.onmessage = async (msg: {
   }
 
   if (msg.type === "plugin.init") {
-    const userId = await getStoredPortalUserId();
+    const userId = await getStoredPortalToken();
     figma.ui.postMessage({
       type: "user.ready",
       userId,
@@ -166,14 +171,16 @@ figma.ui.onmessage = async (msg: {
   }
 
   if (msg.type === "user.save" && typeof msg.userId === "string") {
-    await figma.clientStorage.setAsync("portalUserId", msg.userId);
+    await figma.clientStorage.setAsync(PROFILE_TOKEN_STORAGE_KEY, msg.userId);
+    await figma.clientStorage.setAsync(LEGACY_USER_ID_STORAGE_KEY, msg.userId);
     return;
   }
 
   if (msg.type === "user.revoke") {
     activeRootId = null;
     if (debounceTimer) clearTimeout(debounceTimer);
-    await figma.clientStorage.deleteAsync("portalUserId");
+    await figma.clientStorage.deleteAsync(PROFILE_TOKEN_STORAGE_KEY);
+    await figma.clientStorage.deleteAsync(LEGACY_USER_ID_STORAGE_KEY);
     return;
   }
 

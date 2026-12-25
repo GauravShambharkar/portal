@@ -13,14 +13,14 @@ function escapeHtmlAttr(value: string): string {
     .replace(/>/g, "&gt;");
 }
 
-export function injectProfileId(html: string, profileId: string): string {
-  // Strip any profile/user id baked in at build time so every download carries
-  // the profile id of the user who is downloading it.
+export function injectProfileToken(html: string, profileToken: string): string {
+  // Strip any profile token/id baked in at build time so every download carries
+  // the profile token of the user who is downloading it.
   const cleaned = html.replace(
-    /\s*<meta\s+name=["']portal-(?:user|profile)-id["'][^>]*>/gi,
+    /\s*<meta\s+name=["'](?:portal-(?:user|profile)-(?:id|token)|profileId|profileToken|token)["'][^>]*>/gi,
     "",
   );
-  const metaTag = `<meta name="portal-profile-id" content="${escapeHtmlAttr(profileId)}" />`;
+  const metaTag = `<meta name="portal-profile-token" content="${escapeHtmlAttr(profileToken)}" />`;
   if (/<\/head>/i.test(cleaned)) {
     return cleaned.replace(/<\/head>/i, `  ${metaTag}\n</head>`);
   }
@@ -56,14 +56,14 @@ async function loadPluginDist(): Promise<{
 }
 
 export async function buildPluginArchive(
-  profileId: string,
+  profileToken: string,
 ): Promise<Buffer | null> {
   const dist = await loadPluginDist();
   if (!dist) return null;
 
   // Figma validates manifest.json strictly and rejects unknown top-level keys
-  // (e.g. userId/profileId), so the profile id is embedded into the bundled
-  // dist/ui.html instead and read automatically by the plugin UI.
+  // (e.g. userId/profileId/profileToken), so the profile token is embedded into
+  // the bundled dist/ui.html instead and read automatically by the plugin UI.
   const manifest = {
     name: "Portal",
     id: "1711364551533923555",
@@ -80,7 +80,7 @@ export async function buildPluginArchive(
     },
   };
 
-  const uiHtml = injectProfileId(dist.uiHtml, profileId);
+  const uiHtml = injectProfileToken(dist.uiHtml, profileToken);
 
   return createZip([
     {
