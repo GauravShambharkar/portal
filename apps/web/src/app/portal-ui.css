@@ -331,6 +331,10 @@ body {
   transition: background-color 140ms ease, color 140ms ease, transform 140ms var(--ease-out);
 }
 
+.auth-switch-btn:active {
+  transform: scale(0.97);
+}
+
 .auth-switch-btn.is-active {
   background: #ffffff;
   color: #0b1424;
@@ -1068,54 +1072,151 @@ body {
   transform: scale(0.97);
 }
 
-.btn-primary:not([data-pending]) [data-show="pending"],
-.btn-primary[data-pending] [data-show="idle"] {
-  opacity: 0;
-  filter: blur(2px);
-  pointer-events: none;
-}
-
-.btn-primary:not([data-pending]) [data-show="pending"] {
-  transform: translateY(4px) scale(0.96);
-}
-
-.btn-primary[data-pending] [data-show="idle"] {
-  transform: translateY(-4px) scale(0.96);
-}
-
 .btn-label-stack,
 .btn-icon-stack {
   display: inline-grid;
   place-items: center;
+  overflow: hidden;
+  padding-block: 1px;
 }
 
-button:not([data-pending]) [data-show="pending"],
-button[data-pending] [data-show="idle"] {
+.btn-download-adaptive {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: fit-content;
+}
+
+.btn-download-label-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.btn-download-label {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+/* 3-state download button ([data-state="idle" | "downloading" | "downloaded"]) */
+.btn-download-adaptive [data-stage] {
+  transition:
+    opacity 160ms var(--ease-out),
+    transform 200ms var(--ease-out),
+    filter 160ms var(--ease-out);
+}
+
+.btn-download-adaptive[data-state="idle"] [data-stage="idle"],
+.btn-download-adaptive[data-state="downloading"] [data-stage="downloading"],
+.btn-download-adaptive[data-state="downloaded"] [data-stage="downloaded"] {
+  opacity: 1;
+  filter: blur(0px);
+  transform: translateY(0%);
+}
+
+.btn-download-adaptive[data-state="idle"] [data-stage="downloading"],
+.btn-download-adaptive[data-state="idle"] [data-stage="downloaded"],
+.btn-download-adaptive[data-state="downloading"] [data-stage="downloaded"] {
   opacity: 0;
   filter: blur(2px);
+  transform: translateY(55%);
   pointer-events: none;
 }
 
-button:not([data-pending]) [data-show="pending"] {
-  transform: translateY(4px) scale(0.96);
+.btn-download-adaptive[data-state="downloading"] [data-stage="idle"],
+.btn-download-adaptive[data-state="downloaded"] [data-stage="idle"],
+.btn-download-adaptive[data-state="downloaded"] [data-stage="downloading"] {
+  opacity: 0;
+  filter: blur(2px);
+  transform: translateY(-55%);
+  pointer-events: none;
 }
 
-button[data-pending] [data-show="idle"] {
-  transform: translateY(-4px) scale(0.96);
+.btn-spinner {
+  animation: portal-btn-spin 700ms linear infinite;
+}
+
+@keyframes portal-btn-spin {
+  from {
+    rotate: 0deg;
+  }
+  to {
+    rotate: 360deg;
+  }
+}
+
+.check-green {
+  color: #10b981;
+}
+
+.btn-download-adaptive .btn-icon-stack > svg.check-draw path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 160ms var(--ease-out);
+}
+
+.btn-download-adaptive[data-state="downloaded"] .btn-icon-stack > svg.check-draw path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 240ms var(--ease-out) 40ms;
 }
 
 .btn-label-stack > span,
 .btn-icon-stack > svg {
   grid-area: 1 / 1;
   transition:
+    opacity 140ms var(--ease-out),
+    transform 180ms var(--ease-out),
+    filter 140ms var(--ease-out);
+}
+
+button[data-pending] .btn-label-stack > span,
+button[data-pending] .btn-icon-stack > svg,
+button[data-downloaded] .btn-label-stack > span,
+button[data-downloaded] .btn-icon-stack > svg {
+  transition:
     opacity 180ms var(--ease-out),
-    transform 200ms var(--ease-out),
+    transform 220ms var(--ease-out),
     filter 180ms var(--ease-out);
 }
 
 .btn-label-stack > span {
-  justify-self: start;
+  justify-self: center;
   white-space: nowrap;
+}
+
+.btn-label-adaptive > span {
+  width: max-content;
+}
+
+button:not([data-pending]):not([data-downloaded]) [data-show="pending"],
+button[data-pending] [data-show="idle"],
+button[data-downloaded] [data-show="idle"] {
+  opacity: 0;
+  filter: blur(2px);
+  pointer-events: none;
+}
+
+button:not([data-pending]):not([data-downloaded]) [data-show="pending"] {
+  transform: translateY(55%);
+}
+
+button[data-pending] [data-show="idle"],
+button[data-downloaded] [data-show="idle"] {
+  transform: translateY(-55%);
+}
+
+.btn-icon-stack > svg.check-draw path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 180ms var(--ease-out);
+}
+
+button[data-pending] .btn-icon-stack > svg.check-draw path,
+button[data-downloaded] .btn-icon-stack > svg.check-draw path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 240ms var(--ease-out) 40ms;
 }
 
 .host-copy-btn {
@@ -1149,21 +1250,6 @@ button[data-pending] [data-show="idle"] {
 
 .host-copy-btn:active {
   transform: scale(0.97);
-}
-
-.host-copy-btn:not([data-pending]) [data-show="pending"],
-.host-copy-btn[data-pending] [data-show="idle"] {
-  opacity: 0;
-  filter: blur(2px);
-  pointer-events: none;
-}
-
-.host-copy-btn:not([data-pending]) [data-show="pending"] {
-  transform: translateY(4px) scale(0.96);
-}
-
-.host-copy-btn[data-pending] [data-show="idle"] {
-  transform: translateY(-4px) scale(0.96);
 }
 
 .workbench {
@@ -1733,7 +1819,7 @@ button[data-pending] [data-show="idle"] {
   display: flex;
   gap: 8px;
   align-items: center;
-  transition: all 220ms var(--ease-out);
+  transition: background-color 220ms var(--ease-out), box-shadow 220ms var(--ease-out), gap 220ms var(--ease-out), transform 220ms var(--ease-out);
 }
 
 .mock-layout-canvas[data-mode="row"] {
@@ -2324,6 +2410,26 @@ button[data-pending] [data-show="idle"] {
     transition: opacity 140ms ease;
     transform: none !important;
     filter: none !important;
+  }
+
+  .btn-download-adaptive [data-stage] {
+    transition: opacity 140ms ease;
+    transform: none !important;
+    filter: none !important;
+  }
+
+  .btn-spinner {
+    animation: none;
+  }
+
+  .btn-label-adaptive {
+    transition: none;
+  }
+
+  .btn-icon-stack > svg.check-draw path {
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+    transition: none;
   }
 
   .btn-ghost:active,

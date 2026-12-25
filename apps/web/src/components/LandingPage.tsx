@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
 import {
   Show,
   SignInButton,
@@ -35,6 +36,11 @@ export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
   const hydrate = useAuthStore((s) => s.hydrate);
   const clearSession = useAuthStore((s) => s.clearSession);
 
+  const [downloadState, setDownloadState] = useState<
+    "idle" | "downloading" | "downloaded"
+  >("idle");
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
     if (isLoaded) {
       if (isSignedIn) {
@@ -45,30 +51,54 @@ export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
     }
   }, [isLoaded, isSignedIn, hydrate, clearSession]);
 
+  useEffect(() => {
+    return () => {
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+    };
+  }, []);
+
   const handleDownloadManifest = async () => {
     if (!isSignedIn) {
       router.push("/auth?next=download");
       return;
     }
-    const res = await fetch("/download-manifest", { credentials: "include" });
-    if (res.status === 401) {
-      await clearSession();
-      router.push("/auth?next=download");
-      return;
+    if (downloadState === "downloading") return;
+
+    if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+    setDownloadState("downloading");
+
+    try {
+      const res = await fetch("/download-manifest", { credentials: "include" });
+      if (res.status === 401) {
+        setDownloadState("idle");
+        await clearSession();
+        router.push("/auth?next=download");
+        return;
+      }
+      if (!res.ok) {
+        setDownloadState("idle");
+        throw new Error("Failed to download portalManifest.json");
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "portalManifest.json";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+
+      // Brief minimum feedback so fast downloads still show the Downloading state
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      setDownloadState("downloaded");
+      resetTimerRef.current = setTimeout(() => {
+        setDownloadState("idle");
+      }, 1600);
+    } catch (err) {
+      setDownloadState("idle");
+      throw err;
     }
-    if (!res.ok) {
-      throw new Error("Failed to download portalManifest.json");
-    }
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "portalManifest.json";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    await new Promise((resolve) => setTimeout(resolve, 900));
   };
 
   return (
@@ -149,17 +179,32 @@ export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
               pressScale
             >
               <Button
-                className="btn-primary"
+                className="btn-primary btn-download-adaptive"
+                data-state={downloadState}
                 pendingAnnouncement="Downloading portalManifest.json"
                 onClick={handleDownloadManifest}
               >
-                <span className="btn-label-stack">
-                  <span data-show="idle">Download portalManifest.json</span>
-                  <span data-show="pending">Downloaded</span>
+                <span className="btn-download-label-wrap">
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span
+                      key={downloadState}
+                      className="btn-download-label"
+                      initial={{ opacity: 0, y: 6, filter: "blur(2px)" }}
+                      animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                      exit={{ opacity: 0, y: -6, filter: "blur(2px)" }}
+                      transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+                    >
+                      {downloadState === "downloading"
+                        ? "Downloading..."
+                        : downloadState === "downloaded"
+                          ? "Downloaded"
+                          : "Download portalManifest.json"}
+                    </motion.span>
+                  </AnimatePresence>
                 </span>
                 <span className="btn-icon-stack" aria-hidden="true">
                   <svg
-                    data-show="idle"
+                    data-stage="idle"
                     width="14"
                     height="14"
                     viewBox="0 0 16 16"
@@ -177,7 +222,8 @@ export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
                     <path d="M3 12.5h10" vectorEffect="non-scaling-stroke" />
                   </svg>
                   <svg
-                    data-show="pending"
+                    className="btn-spinner"
+                    data-stage="downloading"
                     width="14"
                     height="14"
                     viewBox="0 0 16 16"
@@ -185,10 +231,25 @@ export function LandingPage({ liveUrl: _liveUrl }: LandingPageProps) {
                     stroke="currentColor"
                     strokeWidth="2"
                     strokeLinecap="round"
+                  >
+                    <circle cx="8" cy="8" r="5.5" opacity="0.22" />
+                    <path d="M13.5 8a5.5 5.5 0 0 0-5.5-5.5" />
+                  </svg>
+                  <svg
+                    className="check-draw check-green"
+                    data-stage="downloaded"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
                     strokeLinejoin="round"
                   >
                     <path
                       d="M3.5 8.5 6.5 11.5 12.5 4.5"
+                      pathLength={1}
                       vectorEffect="non-scaling-stroke"
                     />
                   </svg>
